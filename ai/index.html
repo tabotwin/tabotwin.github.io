@@ -47,6 +47,14 @@ header h1 i{font-style:normal;color:var(--acc)}
 .extras{display:flex;gap:8px;flex-wrap:wrap}
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border-radius:12px;background:var(--s1);border:1px solid var(--line);font-size:14px;font-weight:700;text-decoration:none}
 .chip svg{width:18px;height:18px}
+.chip.app{background:#ff3b30;border-color:#ff3b30;color:#fff}
+.sum{margin-top:18px;background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.sum h3{margin:0 0 8px;color:var(--ink);font-size:16px;font-weight:900;display:flex;align-items:center;gap:8px}
+.sum h3 svg{width:18px;height:18px;color:var(--spark)}
+.sum p{margin:0;font-size:15px;line-height:1.8}
+.sum ul{margin:10px 0 0;padding-left:1.3em;font-size:15px;line-height:1.7}
+.sum li{margin:3px 0}
+.sum .none{color:var(--mute);font-size:14px}
 .ctrl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin:14px 0 6px}
 .round{width:56px;height:56px;border-radius:50%;background:var(--s1);border:1px solid var(--line);display:grid;place-items:center}
 .round svg{width:24px;height:24px}
@@ -117,7 +125,7 @@ kbd{background:var(--s2);border-radius:5px;padding:1px 6px;font-family:inherit;f
       <div class="cover" id="cover">
         <div class="big" id="coverTitle"></div>
         <p id="coverMsg"></p>
-        <div><a class="chip" id="coverOpen" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>YouTubeで再生する</a></div>
+        <div><a class="chip app" id="coverOpen" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>YouTubeアプリで再生する</a></div>
       </div>
     </div>
     <div class="now">
@@ -133,6 +141,7 @@ kbd{background:var(--s2);border-radius:5px;padding:1px 6px;font-family:inherit;f
     <div class="bar2"><span class="lbl">速さ</span><div class="seg" id="speed"></div></div>
     <div class="bar2"><span class="lbl">終わったら</span><div class="seg" id="endMode"></div></div>
     <div class="bar2"><span class="lbl">選び方</span><div class="seg" id="order"></div></div>
+    <div class="sum" id="sum"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg>この動画の要約</h3><div id="sumBody"></div></div>
   </section>
   <aside class="side">
     <h3 style="margin-top:0">番組を選ぶ</h3>
@@ -301,13 +310,27 @@ window.addEventListener('message', e => {
   if (st === 0) ended();
 });
 
+// Open the video in the YouTube app, where the user's own account (e.g. YouTube Premium) applies.
+const appUrl = v => 'youtube://www.youtube.com/' + (v.s ? 'shorts/' : 'watch?v=') + encodeURIComponent(v.i);
+function openApp(v){
+  if (!v) return;
+  countView();
+  if (playing) send('pauseVideo');
+  location.href = appUrl(v);
+}
+function renderSum(){
+  const s = cur && cur.sum;
+  if (!s){ $('sumBody').innerHTML = '<p class="none">この動画の要約はまだ入っていません。</p>'; return; }
+  $('sumBody').innerHTML = (s.s ? '<p>' + esc(s.s) + '</p>' : '') + (s.p && s.p.length ? '<ul>' + s.p.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '');
+}
 function renderNow(){
   if (!cur) return;
   const c = CHM[cur.c];
   const tag = $('nowTag'); tag.textContent = c.name; tag.style.setProperty('--cc', c.hex);
   $('nowSub').textContent = cur.d ? cur.d + ' 公開' : '';
   $('nowTitle').textContent = cur.t;
-  $('extras').innerHTML = '<a class="chip" href="' + esc(watchUrl(cur)) + '" target="_blank" rel="noopener">' + YT + 'YouTubeで開く</a>';
+  $('extras').innerHTML = '<a class="chip app" href="' + esc(appUrl(cur)) + '" data-app="1">' + YT + 'YouTubeアプリで開く</a><a class="chip" href="' + esc(watchUrl(cur)) + '" target="_blank" rel="noopener">ブラウザで開く</a>';
+  renderSum();
   const on = fav.has(cur.i);
   $('favBtn').setAttribute('aria-pressed', on);
   $('favPath').setAttribute('fill', on ? 'currentColor' : 'none');
@@ -396,7 +419,8 @@ function bind(){
   $('nextBtn').onclick = () => play(pick());
   $('favBtn').onclick = () => cur && toggleFav(cur.i);
   $('ppBtn').onclick = () => { if (!alive){ showCover(true, 'このページの中で再生できない場合は、下のボタンでYouTubeを開いてください。'); return; } send(playing ? 'pauseVideo' : 'playVideo'); };
-  $('coverOpen').onclick = () => countView();
+  $('coverOpen').onclick = e => { e.preventDefault(); openApp(cur); };
+  $('extras').onclick = e => { const a = e.target.closest('[data-app]'); if (a){ e.preventDefault(); openApp(cur); } };
   $('endMode').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.end = b.dataset.v; renderEnd(); save(); toast({stop:'終わったら止まります', loop:'この動画をくり返し再生します', next:'終わったら次の動画へ進みます'}[S.end]); };
   $('speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.speed = +b.dataset.v; renderSpeed(); send('setPlaybackRate', [S.speed]); save(); };
   $('order').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.order = b.dataset.v; renderOrder(); save(); toast(S.order === 'new' ? '新しい動画が出やすくなります' : 'どの動画も同じ確率で選びます'); };
