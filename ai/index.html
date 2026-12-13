@@ -125,7 +125,7 @@ kbd{background:var(--s2);border-radius:5px;padding:1px 6px;font-family:inherit;f
       <div class="cover" id="cover">
         <div class="big" id="coverTitle"></div>
         <p id="coverMsg"></p>
-        <div><a class="chip app" id="coverOpen" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>YouTubeアプリで再生する</a></div>
+        <div><a class="chip app" id="coverOpen" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>YouTubeアプリで再生する</a></div>
       </div>
     </div>
     <div class="now">
@@ -310,13 +310,11 @@ window.addEventListener('message', e => {
   if (st === 0) ended();
 });
 
-// Open the video in the YouTube app, where the user's own account (e.g. YouTube Premium) applies.
-const appUrl = v => 'youtube://www.youtube.com/' + (v.s ? 'shorts/' : 'watch?v=') + encodeURIComponent(v.i);
+// The https link opens the YouTube app on iPhone (universal link), where the user's own account applies.
 function openApp(v){
   if (!v) return;
   countView();
   if (playing) send('pauseVideo');
-  location.href = appUrl(v);
 }
 function renderSum(){
   const s = cur && cur.sum;
@@ -330,7 +328,7 @@ function renderNow(){
   const tag = $('nowTag'); tag.textContent = c.name; tag.style.setProperty('--cc', c.hex);
   $('nowSub').textContent = cur.d ? cur.d + ' 公開' : '';
   $('nowTitle').textContent = cur.t;
-  $('extras').innerHTML = '<a class="chip app" href="' + esc(appUrl(cur)) + '" data-app="1">' + YT + 'YouTubeアプリで開く</a><a class="chip" href="' + esc(watchUrl(cur)) + '" target="_blank" rel="noopener">ブラウザで開く</a>';
+  $('extras').innerHTML = '<a class="chip app" href="' + esc(watchUrl(cur)) + '" target="_blank" rel="noopener" data-app="1">' + YT + 'YouTubeアプリで開く</a>';
   renderSum();
   const on = fav.has(cur.i);
   $('favBtn').setAttribute('aria-pressed', on);
@@ -420,8 +418,8 @@ function bind(){
   $('nextBtn').onclick = () => play(pick());
   $('favBtn').onclick = () => cur && toggleFav(cur.i);
   $('ppBtn').onclick = () => { if (!alive){ showCover(true, 'このページの中で再生できない場合は、下のボタンでYouTubeを開いてください。'); return; } send(playing ? 'pauseVideo' : 'playVideo'); };
-  $('coverOpen').onclick = e => { e.preventDefault(); openApp(cur); };
-  $('extras').onclick = e => { const a = e.target.closest('[data-app]'); if (a){ e.preventDefault(); openApp(cur); } };
+  $('coverOpen').onclick = () => openApp(cur);
+  $('extras').onclick = e => { if (e.target.closest('[data-app]')) openApp(cur); };
   $('endMode').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.end = b.dataset.v; renderEnd(); save(); toast({stop:'終わったら止まります', loop:'この動画をくり返し再生します', next:'終わったら次の動画へ進みます'}[S.end]); };
   $('speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.speed = +b.dataset.v; renderSpeed(); send('setPlaybackRate', [S.speed]); save(); };
   $('order').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.order = b.dataset.v; renderOrder(); save(); toast(S.order === 'new' ? '新しい動画が出やすくなります' : 'どの動画も同じ確率で選びます'); };
