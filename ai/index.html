@@ -154,7 +154,7 @@ kbd{background:var(--s2);border-radius:5px;padding:1px 6px;font-family:inherit;f
   </section>
   <aside class="side">
     <h3 style="margin-top:0">番組を選ぶ</h3>
-    <p class="hint">番組をタップして選びます。いくつでも選べて、選んだ番組の動画を新しい順に並べます。</p>
+    <p class="hint">番組をタップして1つ選びます。選んだ番組の動画を新しい順に並べます。</p>
     <div class="chs" id="chs"></div>
     <div class="tabs" role="tablist">
       <button role="tab" id="tAll" aria-selected="true">新しい順</button>
@@ -182,7 +182,7 @@ const LS = 'ai-list-v2', OLD_LS = 'ai-random-v1';
 const NEW_DAYS = 14;
 
 let CH = [], CHM = {}, V = [], byId = new Map(), pools = {}, updated = '';
-// mode: 'all' = every program (new ones included automatically), 'pick' = only S.sel, 'fav' = favorites
+// mode: 'all' = every program (new ones included automatically), 'pick' = the one program in S.sel, 'fav' = favorites
 let S = {v:2, fav:[], mode:'all', sel:[], speed:1, end:'next'};
 let fav = new Set();
 let cur = null, ready = false, alive = false, playing = false, aliveTimer = 0, listenTimer = 0, tab = 'all';
@@ -204,6 +204,7 @@ function loadLocal(){
   fav = new Set(S.fav);
   S.sel = (S.sel || []).filter(k => CHM[k]);
   if (!['all','pick','fav'].includes(S.mode)) S.mode = 'all';
+  if (S.mode === 'pick' && S.sel.length > 1) S.sel = S.sel.slice(-1); // one program at a time: keep the one picked last
   if (S.mode === 'pick' && !S.sel.length) S.mode = 'all';
   if (S.mode === 'fav' && !fav.size) S.mode = 'all';
   if (!ENDS.some(e => e[0] === S.end)) S.end = 'next';
@@ -380,10 +381,8 @@ function choose(k){
   else if (k === 'fav'){ S.mode = S.mode === 'fav' ? 'all' : 'fav'; }
   else if (CH.length === 1){ S.mode = 'all'; }
   else {
-    let sel = S.mode === 'pick' ? [...S.sel] : [];
-    sel = sel.includes(k) ? sel.filter(x => x !== k) : [...sel, k];
-    if (!sel.length || sel.length === CH.length){ S.mode = 'all'; S.sel = []; }
-    else { S.mode = 'pick'; S.sel = sel; }
+    // one program at a time: tapping a program switches to it
+    S.mode = 'pick'; S.sel = [k];
   }
   save(); renderChs();
   const names = S.mode === 'fav' ? 'お気に入り' : S.mode === 'all' ? 'すべての番組' : S.sel.map(x => CHM[x].name).join('、');
