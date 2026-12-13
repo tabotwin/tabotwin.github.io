@@ -144,7 +144,10 @@ kbd{background:var(--s2);border-radius:5px;padding:1px 6px;font-family:inherit;f
     <div class="bar2">
       <span class="lbl">速さ</span>
       <div class="seg" id="speed"></div>
-      <button class="tog" id="autoBtn" aria-pressed="true"><span class="sw"></span>終わったら次へ</button>
+    </div>
+    <div class="bar2">
+      <span class="lbl">終わったら</span>
+      <div class="seg" id="endMode"></div>
     </div>
     <div class="bar2">
       <span class="lbl">種類</span>
@@ -245,7 +248,7 @@ function merge(r){
   if ((r.t || 0) > (S.t || 0)){
     fav = new Set(r.fav || []);
     S.hist = r.hist || S.hist;
-    for (const k of ['speed','auto','kind']) if (r[k] !== undefined) S[k] = r[k];
+    for (const k of ['speed','auto','end','kind']) if (r[k] !== undefined) S[k] = r[k];
   }
 }
 async function connectDb(){
@@ -350,8 +353,9 @@ function countView(){
 }
 function ended(){
   S.ends = (S.ends || 0) + 1; save();
-  toast(CHEERS[Math.floor(Math.random() * CHEERS.length)]);
-  if (S.auto) setTimeout(() => play(pick()), 1400);
+  if (S.end !== 'loop') toast(CHEERS[Math.floor(Math.random() * CHEERS.length)]);
+  if (S.end === 'loop'){ setTimeout(() => { send('seekTo', [0, true]); send('playVideo'); }, 600); return; }
+  if (S.end === 'next') setTimeout(() => play(pick()), 1400);
 }
 
 window.addEventListener('message', e => {
@@ -366,7 +370,7 @@ window.addEventListener('message', e => {
   if (m.event === 'infoDelivery' && m.info && typeof m.info.playerState === 'number') st = m.info.playerState;
   if (m.event === 'onError'){
     showCover(true, 'この動画はアプリの中では再生できない設定です。YouTubeで開いて見られます。');
-    if (S.auto) setTimeout(() => { if ($('cover').classList.contains('on')) play(pick()); }, 6000);
+    if (S.end === 'next') setTimeout(() => { if ($('cover').classList.contains('on')) play(pick()); }, 6000);
   }
   if (st === null) return;
   if (st === 1){ playing = true; countView(); send('setPlaybackRate', [S.speed]); }
@@ -445,10 +449,12 @@ function renderSeg(id, items, val, key){
   $(id).innerHTML = items.map(([v, l]) => '<button data-v="' + v + '" aria-pressed="' + (String(val) === String(v)) + '">' + l + '</button>').join('');
 }
 const renderKind = () => renderSeg('kind', KINDS, S.kind);
+const ENDS = [['stop','止まる'],['loop','くり返す'],['next','次へ（ランダム）']];
+const renderEnd = () => renderSeg('endMode', ENDS, S.end);
 const renderSpeed = () => renderSeg('speed', SPEEDS.map(s => [s, s + '×']), S.speed);
 function renderAll(){
   renderChs(); renderStats(); renderList(); renderKind(); renderSpeed(); renderNow();
-  $('autoBtn').setAttribute('aria-pressed', S.auto);
+  renderEnd();
 }
 
 let tt = 0;
@@ -470,7 +476,7 @@ function bind(){
   $('favBtn').onclick = () => cur && toggleFav(cur.i);
   $('ppBtn').onclick = () => { if (!alive){ showCover(true, 'このページの中で再生できない場合は、下のボタンでYouTubeを開いてください。'); return; } send(playing ? 'pauseVideo' : 'playVideo'); };
   $('coverOpen').onclick = () => { countView(); };
-  $('autoBtn').onclick = () => { S.auto = !S.auto; $('autoBtn').setAttribute('aria-pressed', S.auto); save(); };
+  $('endMode').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.end = b.dataset.v; S.auto = S.end === 'next'; renderEnd(); save(); toast({stop:'終わったら止まります', loop:'この動画をくり返し再生します', next:'終わったら次の動画へ進みます'}[S.end]); };
   $('speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.speed = +b.dataset.v; renderSpeed(); send('setPlaybackRate', [S.speed]); save(); };
   $('kind').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.kind = b.dataset.v; renderKind(); save(); play(pick()); };
   $('chs').onclick = e => { const b = e.target.closest('[data-ch]'); if (b) setCh(b.dataset.ch); };
@@ -514,6 +520,7 @@ async function boot(){
     return;
   }
   loadLocal(); applyTitles();
+  if (!['stop','loop','next'].includes(S.end)) S.end = S.auto === false ? 'stop' : 'next';
   if (S.ch === 'fav' && !fav.size) S.ch = 'mix';
   $('load').hidden = true; $('app').hidden = false;
   bind(); renderAll();
