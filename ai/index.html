@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AI技術情報ランダム再生</title>
+<title>AI技術情報 新着動画</title>
 <meta name="theme-color" content="#12131a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="AIランダム">
+<meta name="apple-mobile-web-app-title" content="AI新着">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -109,13 +109,22 @@ kbd{background:var(--s2);border-radius:5px;padding:1px 6px;font-family:inherit;f
 .toast.on{opacity:1;transform:translate(-50%,0)}
 #load{padding:60px 0;text-align:center;color:var(--mute);font-weight:700}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.ctrl{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto}
+.step{height:56px;border-radius:16px;font-weight:900;font-size:16px;display:flex;align-items:center;justify-content:center;transition:transform .12s;background:var(--s1);border:1px solid var(--line)}
+.step.main{background:var(--acc);border-color:var(--acc);color:#0f1020;box-shadow:0 10px 24px -10px var(--acc)}
+.step:active{transform:scale(.97)}
+.step:disabled{opacity:.4;cursor:default;transform:none}
+.pos{margin-left:auto;font-size:13px}
+.it.cur{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 16%,var(--s1))}
+.it.cur .dot{box-shadow:0 0 0 3px color-mix(in srgb,var(--cc) 35%,transparent)}
+.list{max-height:620px}
+.new{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--spark);color:#1a1400;font-size:11px;font-weight:900;vertical-align:1px}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <h1>AI技術情報<i>ランダム</i>再生</h1>
-  <div class="today" title="今日見た本数"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffd166" d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg><span id="todayTxt">今日 0本</span></div>
+  <h1>AI技術情報<i>新着</i>動画</h1>
 </header>
 <div id="load">動画リストを読み込んでいます…</div>
 <div class="grid" id="app" hidden>
@@ -129,39 +138,32 @@ kbd{background:var(--s2);border-radius:5px;padding:1px 6px;font-family:inherit;f
       </div>
     </div>
     <div class="now">
-      <div class="meta"><span class="tag" id="nowTag"></span><span id="nowSub"></span></div>
+      <div class="meta"><span class="tag" id="nowTag"></span><span id="nowSub"></span><span class="pos" id="nowPos"></span></div>
       <h2 id="nowTitle"></h2>
       <div class="extras" id="extras"></div>
     </div>
     <div class="ctrl">
       <button class="round" id="favBtn" aria-pressed="false" aria-label="お気に入り"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="favPath" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
-      <button class="next" id="nextBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6v12l9-6zm9 0v12l9-6z"/></svg>次の1本（ランダム）</button>
+      <button class="step" id="newerBtn">新しい方へ</button>
+      <button class="step main" id="olderBtn">古い方へ</button>
       <button class="round" id="ppBtn" aria-label="再生と一時停止"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ppPath" fill="currentColor" d="M8 5v14l11-7z"/></svg></button>
     </div>
     <div class="bar2"><span class="lbl">速さ</span><div class="seg" id="speed"></div></div>
     <div class="bar2"><span class="lbl">終わったら</span><div class="seg" id="endMode"></div></div>
-    <div class="bar2"><span class="lbl">選び方</span><div class="seg" id="order"></div></div>
     <div class="sum" id="sum" hidden><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg>この動画の要約</h3><div id="sumBody"></div></div>
   </section>
   <aside class="side">
     <h3 style="margin-top:0">番組を選ぶ</h3>
-    <p class="hint">番組をタップして選びます。いくつでも選べて、選んだ番組の中からランダムに流れます。</p>
+    <p class="hint">番組をタップして選びます。いくつでも選べて、選んだ番組の動画を新しい順に並べます。</p>
     <div class="chs" id="chs"></div>
-    <h3>あなたの記録</h3>
-    <div class="stats">
-      <div class="st"><b id="sToday">0</b><span>今日の本数</span></div>
-      <div class="st"><b id="sStreak">0</b><span>連続日数</span></div>
-      <div class="st"><b id="sTotal">0</b><span>見た動画</span></div>
-    </div>
     <div class="tabs" role="tablist">
-      <button role="tab" id="tHist" aria-selected="true">再生履歴</button>
+      <button role="tab" id="tAll" aria-selected="true">新しい順</button>
       <button role="tab" id="tFav" aria-selected="false">お気に入り</button>
-      <button role="tab" id="tAll" aria-selected="false">一覧</button>
       <button role="tab" id="tFind" aria-selected="false">さがす</button>
     </div>
     <div id="findBox" hidden><input id="q" type="search" placeholder="タイトルで検索（例：Claude、ChatGPT）" autocomplete="off"></div>
     <div class="list" id="list"></div>
-    <p class="keys">キーボード：<kbd>N</kbd> 次の1本　<kbd>Space</kbd> 再生/停止　<kbd>F</kbd> お気に入り</p>
+    <p class="keys">キーボード：<kbd>N</kbd> 古い方へ　<kbd>P</kbd> 新しい方へ　<kbd>Space</kbd> 再生/停止　<kbd>F</kbd> お気に入り</p>
   </aside>
 </div>
 <footer id="foot"></footer>
@@ -175,61 +177,61 @@ const HEART = 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 1
 const YT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 7.2a2.6 2.6 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.6 2.6 0 0 0 2.4 7.2 27 27 0 0 0 2 12a27 27 0 0 0 .4 4.8 2.6 2.6 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.6 2.6 0 0 0 1.8-1.8A27 27 0 0 0 22 12a27 27 0 0 0-.4-4.8zM10 15V9l5.2 3z"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
-const ENDS = [['stop','止まる'],['loop','くり返す'],['next','次へ']];
-const ORDERS = [['rand','ランダム'],['new','新しい動画を多めに']];
-const LS = 'ai-random-v1';
+const ENDS = [['stop','止まる'],['loop','くり返す'],['next','古い方へ進む']];
+const LS = 'ai-list-v2', OLD_LS = 'ai-random-v1';
+const NEW_DAYS = 14;
 
 let CH = [], CHM = {}, V = [], byId = new Map(), pools = {}, updated = '';
 // mode: 'all' = every program (new ones included automatically), 'pick' = only S.sel, 'fav' = favorites
-let S = {v:1, fav:[], seen:[], days:{}, hist:[], mode:'all', sel:[], speed:1, end:'next', order:'rand'};
-let seen = new Set(), fav = new Set();
-let cur = null, ready = false, alive = false, playing = false, countedFor = '', aliveTimer = 0, listenTimer = 0, tab = 'hist';
+let S = {v:2, fav:[], mode:'all', sel:[], speed:1, end:'next'};
+let fav = new Set();
+let cur = null, ready = false, alive = false, playing = false, aliveTimer = 0, listenTimer = 0, tab = 'all';
 
-const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+// newest first; same date keeps the list doc's order
+const byNew = list => list.map((v, n) => [v, n]).sort((a, b) => (b[0].d || '').localeCompare(a[0].d || '') || a[1] - b[1]).map(x => x[0]);
+
 function loadLocal(){
-  try { const r = JSON.parse(localStorage.getItem(LS) || 'null'); if (r && r.v === 1) Object.assign(S, r); } catch (e) {}
-  seen = new Set(S.seen); fav = new Set(S.fav);
+  try {
+    const r = JSON.parse(localStorage.getItem(LS) || 'null');
+    if (r && r.v === 2) Object.assign(S, r);
+    else {
+      // carry over favorites and settings from the random version; its viewing history is dropped
+      const o = JSON.parse(localStorage.getItem(OLD_LS) || 'null');
+      if (o) for (const k of ['fav','mode','sel','speed','end']) if (k in o) S[k] = o[k];
+    }
+    localStorage.removeItem(OLD_LS);
+  } catch (e) {}
+  fav = new Set(S.fav);
   S.sel = (S.sel || []).filter(k => CHM[k]);
+  if (!['all','pick','fav'].includes(S.mode)) S.mode = 'all';
   if (S.mode === 'pick' && !S.sel.length) S.mode = 'all';
   if (S.mode === 'fav' && !fav.size) S.mode = 'all';
+  if (!ENDS.some(e => e[0] === S.end)) S.end = 'next';
+  save();
 }
 function save(){
-  S.seen = [...seen]; S.fav = [...fav];
+  S.fav = [...fav];
   try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
 }
 const selKeys = () => S.mode === 'pick' ? S.sel : CH.map(c => c.k);
-
-function poolFor(){
-  if (S.mode === 'fav') return [...fav].map(id => byId.get(id)).filter(Boolean);
-  return selKeys().flatMap(k => pools[k] || []);
+function listFor(){
+  if (S.mode === 'fav') return byNew([...fav].map(id => byId.get(id)).filter(Boolean));
+  return byNew(selKeys().flatMap(k => pools[k] || []));
 }
-function weighted(list){
-  if (S.order !== 'new' || list.length < 2) return list[Math.floor(Math.random() * list.length)];
-  // newer videos get more weight: list is sorted newest first
-  const s = [...list].sort((a, b) => (b.d || '').localeCompare(a.d || ''));
-  const w = s.map((_, i) => 1 / (1 + i * 0.15));
-  let r = Math.random() * w.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < s.length; i++){ r -= w[i]; if (r <= 0) return s[i]; }
-  return s[0];
+// step through the current list: +1 = one older, -1 = one newer
+function neighbor(dir){
+  const L = listFor();
+  if (!L.length) return null;
+  if (!cur) return L[0];
+  const i = L.indexOf(cur);
+  if (i >= 0) return L[i + dir] || null;
+  const d = cur.d || '';
+  return dir > 0 ? (L.find(v => (v.d || '') < d) || null) : ([...L].reverse().find(v => (v.d || '') > d) || null);
 }
-function pick(){
-  let p = poolFor();
-  if (!p.length) return null;
-  if (S.mode !== 'fav'){
-    // pick a program evenly first, so a big program doesn't crowd out a small one
-    const ks = [...new Set(p.map(v => v.c))];
-    const k = ks[Math.floor(Math.random() * ks.length)];
-    p = p.filter(v => v.c === k);
-  }
-  const recent = new Set(S.hist.slice(0, 20).map(h => h.i));
-  if (cur) recent.add(cur.i);
-  let c = p.filter(v => !recent.has(v.i));
-  if (!c.length) c = p.filter(v => !cur || v.i !== cur.i);
-  if (!c.length) c = p;
-  const fresh = c.filter(v => !seen.has(v.i));
-  if (fresh.length) c = fresh;
-  else if (S.mode !== 'fav') toast('この番組はひと通り見ました。2周目に入ります');
-  return weighted(c);
+function isNew(v){
+  if (!v.d || !updated) return false;
+  const t = new Date(v.d.replace(/\//g, '-') + 'T00:00:00'), u = new Date(updated + 'T00:00:00');
+  return (u - t) / 864e5 <= NEW_DAYS;
 }
 
 function send(func, args = []){
@@ -253,7 +255,7 @@ const watchUrl = v => (v.s ? 'https://www.youtube.com/shorts/' : 'https://www.yo
 
 function play(v, auto = true){
   if (!v) return;
-  cur = v; countedFor = '';
+  cur = v;
   $('stage').classList.toggle('tall', !!v.s);
   showCover(false);
   if (ready && alive){
@@ -264,9 +266,9 @@ function play(v, auto = true){
     $('yt').src = embedUrl(v.i, auto);
     startListening();
     clearTimeout(aliveTimer);
-    aliveTimer = setTimeout(() => { if (!alive) showCover(true, 'このページの中で再生できない場合は、下のボタンでYouTubeを開いてください。見終わったら「次の1本」でまた選べます。'); }, 9000);
+    aliveTimer = setTimeout(() => { if (!alive) showCover(true, 'このページの中で再生できない場合は、下のボタンでYouTubeを開いてください。'); }, 9000);
   }
-  renderNow();
+  renderNow(); renderList();
 }
 function showCover(on, msg){
   $('cover').classList.toggle('on', on);
@@ -276,18 +278,13 @@ function showCover(on, msg){
   $('coverMsg').textContent = msg || '';
   $('coverOpen').href = watchUrl(cur);
 }
-function countView(){
-  if (!cur || countedFor === cur.i) return;
-  countedFor = cur.i;
-  seen.add(cur.i);
-  const d = dayKey();
-  S.days[d] = (S.days[d] || 0) + 1;
-  S.hist = [{i: cur.i, at: Date.now()}, ...S.hist.filter(h => h.i !== cur.i)].slice(0, 60);
-  save(); renderStats(); renderChs(); if (tab !== 'find') renderList();
-}
 function ended(){
   if (S.end === 'loop'){ setTimeout(() => { send('seekTo', [0, true]); send('playVideo'); }, 600); return; }
-  if (S.end === 'next'){ toast('次の動画へ進みます'); setTimeout(() => play(pick()), 1400); }
+  if (S.end === 'next'){
+    const n = neighbor(1);
+    if (!n){ toast('いちばん古い動画まで見ました'); return; }
+    toast('ひとつ古い動画へ進みます'); setTimeout(() => play(n), 1400);
+  }
 }
 
 window.addEventListener('message', e => {
@@ -299,23 +296,16 @@ window.addEventListener('message', e => {
   let st = null;
   if (m.event === 'onStateChange') st = m.info;
   if (m.event === 'infoDelivery' && m.info && typeof m.info.playerState === 'number') st = m.info.playerState;
-  if (m.event === 'onError'){
-    showCover(true, 'この動画はアプリの中では再生できない設定です。YouTubeで開いて見られます。');
-    if (S.end === 'next') setTimeout(() => { if ($('cover').classList.contains('on')) play(pick()); }, 6000);
-  }
+  if (m.event === 'onError') showCover(true, 'この動画はアプリの中では再生できない設定です。YouTubeで開いて見られます。');
   if (st === null) return;
-  if (st === 1){ playing = true; countView(); send('setPlaybackRate', [S.speed]); }
+  if (st === 1){ playing = true; send('setPlaybackRate', [S.speed]); }
   if (st === 2 || st === 0 || st === 5 || st === -1) playing = false;
   $('ppPath').setAttribute('d', playing ? 'M7 5h4v14H7zm6 0h4v14h-4z' : 'M8 5v14l11-7z');
   if (st === 0) ended();
 });
 
 // The https link opens the YouTube app on iPhone (universal link), where the user's own account applies.
-function openApp(v){
-  if (!v) return;
-  countView();
-  if (playing) send('pauseVideo');
-}
+function openApp(){ if (playing) send('pauseVideo'); }
 function renderSum(){
   const s = cur && cur.sum;
   $('sum').hidden = !s;
@@ -327,60 +317,48 @@ function renderNow(){
   const c = CHM[cur.c];
   const tag = $('nowTag'); tag.textContent = c.name; tag.style.setProperty('--cc', c.hex);
   $('nowSub').textContent = cur.d ? cur.d + ' 公開' : '';
+  const L = listFor(), i = L.indexOf(cur);
+  $('nowPos').textContent = i >= 0 ? '新しい順 ' + (i + 1) + ' / ' + L.length : '';
   $('nowTitle').textContent = cur.t;
   $('extras').innerHTML = '<a class="chip app" href="' + esc(watchUrl(cur)) + '" target="_blank" rel="noopener" data-app="1">' + YT + 'YouTubeアプリで開く</a>';
   renderSum();
   const on = fav.has(cur.i);
   $('favBtn').setAttribute('aria-pressed', on);
   $('favPath').setAttribute('fill', on ? 'currentColor' : 'none');
+  $('newerBtn').disabled = !neighbor(-1);
+  $('olderBtn').disabled = !neighbor(1);
 }
 function card(k, name, sub, hex, list, on, extra = ''){
-  const total = list.length, w = list.filter(v => seen.has(v.i)).length;
+  const L = byNew(list), latest = L[0] && L[0].d;
   return '<button class="ch' + extra + '" data-ch="' + esc(k) + '" aria-pressed="' + on + '" style="--cc:' + esc(hex) + '"><span class="ck">' + CHECK + '</span><b>' + esc(name) + '</b><small>' + esc(sub) + '</small>' +
     (extra ? '<span class="dots">' + CH.map(c => '<i style="background:' + esc(c.hex) + '"></i>').join('') + '</span>' : '') +
-    '<span class="n">全' + total.toLocaleString() + '本・視聴 ' + w.toLocaleString() + '本</span><span class="pg"><i style="width:' + (total ? Math.max(w ? 2 : 0, w / total * 100) : 0).toFixed(1) + '%"></i></span></button>';
+    '<span class="n">全' + L.length.toLocaleString() + '本' + (latest ? '・最新 ' + esc(latest) : '') + '</span></button>';
 }
 function renderChs(){
   let h = '';
-  if (CH.length > 1) h += card('all', 'すべての番組', 'どの番組からも均等に選びます。新しく追加した番組も自動で入ります', '#f1f2f8', V, S.mode === 'all', ' wide');
+  if (CH.length > 1) h += card('all', 'すべての番組', '全番組の動画をまとめて新しい順に並べます。新しく追加した番組も自動で入ります', '#f1f2f8', V, S.mode === 'all', ' wide');
   h += CH.map(c => card(c.k, c.name, c.sub, c.hex, pools[c.k], S.mode === 'pick' ? S.sel.includes(c.k) : (S.mode === 'all' && CH.length === 1))).join('');
-  if (fav.size) h += card('fav', 'お気に入りだけ', 'ハートを付けた動画からランダム', '#ff8fb1', [...fav].map(id => byId.get(id)).filter(Boolean), S.mode === 'fav');
+  if (fav.size) h += card('fav', 'お気に入りだけ', 'ハートを付けた動画を新しい順に並べます', '#ff8fb1', [...fav].map(id => byId.get(id)).filter(Boolean), S.mode === 'fav');
   $('chs').innerHTML = h;
 }
-function streak(){
-  let n = 0; const d = new Date();
-  if (!S.days[dayKey(d)]) d.setDate(d.getDate() - 1);
-  while (S.days[dayKey(d)]){ n++; d.setDate(d.getDate() - 1); }
-  return n;
-}
-function renderStats(){
-  const t = S.days[dayKey()] || 0, sk = streak();
-  $('sToday').textContent = t; $('sStreak').textContent = sk;
-  $('sTotal').textContent = V.filter(v => seen.has(v.i)).length + '/' + V.length;
-  $('todayTxt').textContent = '今日 ' + t + '本' + (sk > 1 ? '・' + sk + '日連続' : '');
-}
-function row(v, sub){
+function row(v){
   const c = CHM[v.c], on = fav.has(v.i);
-  return '<div class="it' + (seen.has(v.i) ? ' seen' : '') + '" style="--cc:' + esc(c.hex) + '"><span class="dot"></span><button class="t" data-play="' + esc(v.i) + '">' + esc(v.t) + '<small>' + esc(sub || (c.name + (v.d ? '・' + v.d : ''))) + '</small></button><button class="fv' + (on ? ' on' : '') + '" data-fav="' + esc(v.i) + '" aria-label="お気に入り"><svg viewBox="0 0 24 24"><path fill="' + (on ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" d="' + HEART + '"/></svg></button></div>';
+  return '<div class="it' + (cur === v ? ' cur' : '') + '" style="--cc:' + esc(c.hex) + '"><span class="dot"></span><button class="t" data-play="' + esc(v.i) + '"' + (cur === v ? ' aria-current="true"' : '') + '>' + esc(v.t) + '<small>' + esc((v.d ? v.d + '・' : '') + c.name) + (isNew(v) ? '<span class="new">NEW</span>' : '') + '</small></button><button class="fv' + (on ? ' on' : '') + '" data-fav="' + esc(v.i) + '" aria-label="お気に入り"><svg viewBox="0 0 24 24"><path fill="' + (on ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" d="' + HEART + '"/></svg></button></div>';
 }
-const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'たった今' : m < 60 ? m + '分前' : m < 1440 ? Math.round(m / 60) + '時間前' : Math.round(m / 1440) + '日前'; };
 function renderList(){
   let h = '';
-  if (tab === 'hist'){
-    const items = S.hist.map(x => [byId.get(x.i), x.at]).filter(x => x[0]);
-    h = items.length ? items.map(([v, at]) => row(v, CHM[v.c].name + '・' + ago(at))).join('') : '<div class="empty">まだ履歴はありません。「次の1本」から始めましょう</div>';
+  if (tab === 'all'){
+    const items = listFor();
+    h = items.length ? items.map(row).join('') : '<div class="empty">選んだ番組に動画がありません</div>';
   } else if (tab === 'fav'){
-    const items = [...fav].map(id => byId.get(id)).filter(Boolean).reverse();
-    h = items.length ? items.map(v => row(v)).join('') : '<div class="empty">気に入った動画のハートを押すと、ここに集まります</div>';
-  } else if (tab === 'all'){
-    const items = poolFor().slice().sort((a, b) => (b.d || '').localeCompare(a.d || ''));
-    h = items.length ? items.map(v => row(v)).join('') : '<div class="empty">選んだ番組に動画がありません</div>';
+    const items = byNew([...fav].map(id => byId.get(id)).filter(Boolean));
+    h = items.length ? items.map(row).join('') : '<div class="empty">気に入った動画のハートを押すと、ここに集まります</div>';
   } else {
     const q = $('q').value.trim().toLowerCase();
     if (!q) h = '<div class="empty">' + V.length.toLocaleString() + '本の中から探せます</div>';
     else {
-      const items = V.filter(v => v.t.toLowerCase().includes(q)).slice(0, 80);
-      h = items.length ? items.map(v => row(v)).join('') : '<div class="empty">見つかりませんでした</div>';
+      const items = byNew(V.filter(v => v.t.toLowerCase().includes(q))).slice(0, 80);
+      h = items.length ? items.map(row).join('') : '<div class="empty">見つかりませんでした</div>';
     }
   }
   $('list').innerHTML = h;
@@ -388,8 +366,7 @@ function renderList(){
 const renderSeg = (id, items, val) => { $(id).innerHTML = items.map(([v, l]) => '<button data-v="' + v + '" aria-pressed="' + (String(val) === String(v)) + '">' + l + '</button>').join(''); };
 const renderSpeed = () => renderSeg('speed', SPEEDS.map(s => [s, s + '×']), S.speed);
 const renderEnd = () => renderSeg('endMode', ENDS, S.end);
-const renderOrder = () => renderSeg('order', ORDERS, S.order);
-function renderAll(){ renderChs(); renderStats(); renderList(); renderSpeed(); renderEnd(); renderOrder(); renderNow(); }
+function renderAll(){ renderChs(); renderList(); renderSpeed(); renderEnd(); renderNow(); }
 
 let tt = 0;
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
@@ -408,27 +385,32 @@ function choose(k){
     if (!sel.length || sel.length === CH.length){ S.mode = 'all'; S.sel = []; }
     else { S.mode = 'pick'; S.sel = sel; }
   }
-  save(); renderChs(); if (tab === 'all') renderList();
+  save(); renderChs();
   const names = S.mode === 'fav' ? 'お気に入り' : S.mode === 'all' ? 'すべての番組' : S.sel.map(x => CHM[x].name).join('、');
-  toast(names + 'から流します');
-  play(pick());
+  toast(names + 'の最新動画から流します');
+  if (tab !== 'all') $('tAll').click();
+  play(listFor()[0]);
+}
+function step(dir){
+  const n = neighbor(dir);
+  if (n) play(n); else toast(dir > 0 ? 'これがいちばん古い動画です' : 'これがいちばん新しい動画です');
 }
 
 function bind(){
-  $('nextBtn').onclick = () => play(pick());
+  $('olderBtn').onclick = () => step(1);
+  $('newerBtn').onclick = () => step(-1);
   $('favBtn').onclick = () => cur && toggleFav(cur.i);
   $('ppBtn').onclick = () => { if (!alive){ showCover(true, 'このページの中で再生できない場合は、下のボタンでYouTubeを開いてください。'); return; } send(playing ? 'pauseVideo' : 'playVideo'); };
-  $('coverOpen').onclick = () => openApp(cur);
-  $('extras').onclick = e => { if (e.target.closest('[data-app]')) openApp(cur); };
-  $('endMode').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.end = b.dataset.v; renderEnd(); save(); toast({stop:'終わったら止まります', loop:'この動画をくり返し再生します', next:'終わったら次の動画へ進みます'}[S.end]); };
+  $('coverOpen').onclick = openApp;
+  $('extras').onclick = e => { if (e.target.closest('[data-app]')) openApp(); };
+  $('endMode').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.end = b.dataset.v; renderEnd(); save(); toast({stop:'終わったら止まります', loop:'この動画をくり返し再生します', next:'終わったらひとつ古い動画へ進みます'}[S.end]); };
   $('speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.speed = +b.dataset.v; renderSpeed(); send('setPlaybackRate', [S.speed]); save(); };
-  $('order').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.order = b.dataset.v; renderOrder(); save(); toast(S.order === 'new' ? '新しい動画が出やすくなります' : 'どの動画も同じ確率で選びます'); };
   $('chs').onclick = e => { const b = e.target.closest('[data-ch]'); if (b) choose(b.dataset.ch); };
   $('list').onclick = e => {
     const f = e.target.closest('[data-fav]'); if (f){ toggleFav(f.dataset.fav); return; }
     const p = e.target.closest('[data-play]'); if (p){ play(byId.get(p.dataset.play)); $('stage').scrollIntoView({behavior:'smooth', block:'start'}); }
   };
-  const tabs = {tHist:'hist', tFav:'fav', tAll:'all', tFind:'find'};
+  const tabs = {tAll:'all', tFav:'fav', tFind:'find'};
   for (const [id, k] of Object.entries(tabs)) $(id).onclick = () => {
     tab = k; for (const i of Object.keys(tabs)) $(i).setAttribute('aria-selected', i === id);
     $('findBox').hidden = k !== 'find'; renderList(); if (k === 'find') $('q').focus();
@@ -438,7 +420,8 @@ function bind(){
   document.addEventListener('keydown', e => {
     if (e.target.matches('input') || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (k === 'n' || e.key === 'ArrowRight'){ e.preventDefault(); play(pick()); }
+    if (k === 'n' || e.key === 'ArrowRight'){ e.preventDefault(); step(1); }
+    else if (k === 'p' || e.key === 'ArrowLeft'){ e.preventDefault(); step(-1); }
     else if (k === ' ' || k === 'k'){ if (e.target.matches('button')) return; e.preventDefault(); $('ppBtn').click(); }
     else if (k === 'f'){ cur && toggleFav(cur.i); }
   });
@@ -461,8 +444,11 @@ async function boot(){
   loadLocal();
   $('foot').textContent = CH.length + '番組・' + V.length + '本の動画' + (updated ? '（' + updated.replace(/-/g, '/') + ' 取り込み）' : '');
   $('load').hidden = true; $('app').hidden = false;
-  bind(); renderAll();
-  play(pick(), false);
+  bind();
+  // start on the newest video of the chosen programs
+  cur = listFor()[0] || null;
+  renderAll();
+  play(cur);
 }
 boot();
 }
