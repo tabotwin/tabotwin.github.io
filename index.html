@@ -205,6 +205,19 @@ let db = null, dbDoc = null, saveTimer = 0, writing = false, pending = false;
 
 const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 
+const TK = 'eikaiwa-titles-v1';
+let TF = {};
+const cleanT = t => String(t || '').replace(/\s*\|\s*英語を学ぶ.*$/, '').replace(/(^|\s)#\S+/g, ' ').replace(/\s+/g, ' ').trim();
+function applyTitles(){ try { TF = JSON.parse(localStorage.getItem(TK) || '{}') || {}; } catch (e) { TF = {}; } for (const [i, t] of Object.entries(TF)){ const v = byId.get(i); if (v && t.includes(v.t)) v.t = t; } }
+function fixTitle(vd){
+  const v = vd && byId.get(vd.video_id); if (!v || v.c === 'hello') return;
+  const t = cleanT(vd.title);
+  if (!t || t === v.t || !t.includes(v.t) || t.length > v.t.length + 80) return;
+  v.t = t; TF[v.i] = t;
+  try { localStorage.setItem(TK, JSON.stringify(TF)); } catch (e) {}
+  if (cur === v){ $('nowTitle').textContent = t; $('coverTitle').textContent = t; }
+  renderList();
+}
 function loadLocal(){
   try { const r = JSON.parse(localStorage.getItem(LS) || 'null'); if (r && r.v === 1) Object.assign(S, r); } catch (e) {}
   seen = new Set(S.seen); fav = new Set(S.fav);
@@ -346,6 +359,7 @@ window.addEventListener('message', e => {
   let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
   if (!m || !m.event) return;
   alive = true; showCover(false);
+  if (m.info && m.info.videoData) fixTitle(m.info.videoData);
   if (m.event === 'onReady' || m.event === 'initialDelivery'){ if (!ready){ ready = true; send('setPlaybackRate', [S.speed]); } }
   let st = null;
   if (m.event === 'onStateChange') st = m.info;
@@ -499,7 +513,7 @@ async function boot(){
     $('load').textContent = '動画リストを読み込めませんでした。ページを開き直してください。';
     return;
   }
-  loadLocal();
+  loadLocal(); applyTitles();
   if (S.ch === 'fav' && !fav.size) S.ch = 'mix';
   $('load').hidden = true; $('app').hidden = false;
   bind(); renderAll();
