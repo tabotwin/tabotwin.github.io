@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI技術情報ランダム再生</title>
+<meta name="theme-color" content="#12131a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AIランダム">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#12131a;--s1:#1d1f2a;--s2:#282b39;--line:#353a4c;--ink:#f1f2f8;--mute:#a4a7b8;--acc:#7c8cff;--fav:#ff8fb1;--spark:#ffd166}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:10px}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left)) 40px max(16px,env(safe-area-inset-right))}
+header{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 0 12px}
+header h1{font-size:clamp(19px,4.2vw,28px);line-height:1.15;margin:0;font-weight:900;letter-spacing:.01em}
+header h1 i{font-style:normal;color:var(--acc)}
+.today{margin-left:auto;display:flex;gap:6px;align-items:center;background:var(--s1);border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 10px;font-weight:700;font-size:14px;white-space:nowrap}
+.today svg{width:18px;height:18px;flex:none}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+@media(min-width:960px){.grid{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start}.side{position:sticky;top:12px}}
+.stage{background:#000;border-radius:20px;overflow:hidden;position:relative;aspect-ratio:16/9;box-shadow:0 18px 50px -20px rgba(0,0,0,.8)}
+.stage.tall{aspect-ratio:9/16;max-height:min(74vh,720px);margin:0 auto;width:auto}
+.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cover{position:absolute;inset:0;display:none;flex-direction:column;justify-content:flex-end;gap:12px;padding:clamp(16px,4vw,32px);background:radial-gradient(120% 90% at 85% 10%,var(--cc,#7c8cff) 0,transparent 55%),linear-gradient(160deg,#232636,#0e0f15)}
+.cover.on{display:flex}
+.cover .big{font-size:clamp(19px,4vw,30px);font-weight:900;line-height:1.3}
+.cover p{margin:0;color:#d6d8e4;font-size:15px}
+.now{padding:14px 2px 4px}
+.meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mute);font-weight:700}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--cc) 18%,transparent);color:var(--cc);font-weight:700;font-size:13px}
+.tag::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--cc)}
+.now h2{font-size:clamp(18px,3.4vw,24px);line-height:1.4;margin:8px 0 10px;font-weight:900}
+.extras{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border-radius:12px;background:var(--s1);border:1px solid var(--line);font-size:14px;font-weight:700;text-decoration:none}
+.chip svg{width:18px;height:18px}
+.ctrl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin:14px 0 6px}
+.round{width:56px;height:56px;border-radius:50%;background:var(--s1);border:1px solid var(--line);display:grid;place-items:center}
+.round svg{width:24px;height:24px}
+.round.on,.round[aria-pressed=true]{color:var(--fav);border-color:var(--fav)}
+.next{height:60px;border-radius:18px;background:var(--acc);color:#0f1020;font-weight:900;font-size:clamp(17px,3.6vw,20px);display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 10px 24px -10px var(--acc);transition:transform .12s}
+.next:active{transform:scale(.97)}
+.next svg{width:24px;height:24px}
+.bar2{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{min-height:38px;min-width:44px;padding:0 10px;border-radius:9px;font-size:14px;font-weight:700;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lbl{font-size:13px;color:var(--mute);font-weight:700;margin-right:2px;min-width:5.5em}
+h3{font-size:15px;margin:22px 0 4px;color:var(--mute);font-weight:700}
+.hint{font-size:13px;color:var(--mute);margin:0 0 10px}
+.chs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ch{--cc:var(--ink);text-align:left;background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;position:relative;overflow:hidden;min-height:96px}
+.ch b{font-size:16px;line-height:1.3;font-weight:900;padding-right:26px}
+.ch small{color:var(--mute);font-size:13px;line-height:1.35}
+.ch .n{font-weight:900;color:var(--cc);font-size:14px;margin-top:auto}
+.ch .pg{height:4px;border-radius:4px;background:var(--s2);overflow:hidden}
+.ch .pg i{display:block;height:100%;background:var(--cc);width:0}
+.ch .ck{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center}
+.ch .ck svg{width:14px;height:14px;opacity:0}
+.ch[aria-pressed=true]{background:color-mix(in srgb,var(--cc) 20%,var(--s1));border-color:var(--cc)}
+.ch[aria-pressed=true] .ck{background:var(--cc);border-color:var(--cc);color:var(--bg)}
+.ch[aria-pressed=true] .ck svg{opacity:1}
+.ch.wide{grid-column:1/-1;min-height:0}
+.ch.wide .dots{display:flex;gap:5px;margin-top:2px}
+.ch.wide .dots i{width:10px;height:10px;border-radius:50%}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.st{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px}
+.st b{display:block;font-size:clamp(26px,5vw,34px);line-height:1.05;font-weight:900}
+.st span{font-size:13px;color:var(--mute);font-weight:700}
+.tabs{display:flex;gap:6px;margin:22px 0 10px;flex-wrap:wrap}
+.tabs button{min-height:40px;padding:0 14px;border-radius:999px;font-weight:700;font-size:14px;color:var(--mute);background:var(--s1);border:1px solid var(--line)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{display:flex;flex-direction:column;gap:6px;max-height:460px;overflow-y:auto;padding-right:2px}
+.it{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:8px 8px 8px 12px}
+.it .dot{width:10px;height:10px;border-radius:50%;background:var(--cc)}
+.it.seen .dot{opacity:.35}
+.it button.t{text-align:left;font-size:14px;line-height:1.4;font-weight:700;min-height:40px}
+.it button.t small{display:block;color:var(--mute);font-weight:500;font-size:12px}
+.it .fv{width:40px;height:40px;display:grid;place-items:center;color:var(--mute)}
+.it .fv.on{color:var(--fav)}
+.it .fv svg{width:20px;height:20px}
+.empty{color:var(--mute);font-size:14px;padding:16px;text-align:center;background:var(--s1);border:1px dashed var(--line);border-radius:14px}
+#q{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--s1);padding:0 14px;font-size:16px;margin-bottom:8px}
+footer{margin-top:34px;border-top:1px solid var(--line);padding-top:16px;color:var(--mute);font-size:13px}
+.keys{font-size:13px;color:var(--mute);margin-top:8px}
+kbd{background:var(--s2);border-radius:5px;padding:1px 6px;font-family:inherit;font-size:12px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,30px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:900;font-size:15px;opacity:0;pointer-events:none;transition:.3s;max-width:calc(100% - 32px);text-align:center;z-index:9}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+#load{padding:60px 0;text-align:center;color:var(--mute);font-weight:700}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>AI技術情報<i>ランダム</i>再生</h1>
+  <div class="today" title="今日見た本数"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffd166" d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg><span id="todayTxt">今日 0本</span></div>
+</header>
+<div id="load">動画リストを読み込んでいます…</div>
+<div class="grid" id="app" hidden>
+  <section>
+    <div class="stage" id="stage">
+      <iframe id="yt" title="YouTube プレーヤー" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <div class="cover" id="cover">
+        <div class="big" id="coverTitle"></div>
+        <p id="coverMsg"></p>
+        <div><a class="chip" id="coverOpen" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>YouTubeで再生する</a></div>
+      </div>
+    </div>
+    <div class="now">
+      <div class="meta"><span class="tag" id="nowTag"></span><span id="nowSub"></span></div>
+      <h2 id="nowTitle"></h2>
+      <div class="extras" id="extras"></div>
+    </div>
+    <div class="ctrl">
+      <button class="round" id="favBtn" aria-pressed="false" aria-label="お気に入り"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="favPath" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+      <button class="next" id="nextBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6v12l9-6zm9 0v12l9-6z"/></svg>次の1本（ランダム）</button>
+      <button class="round" id="ppBtn" aria-label="再生と一時停止"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ppPath" fill="currentColor" d="M8 5v14l11-7z"/></svg></button>
+    </div>
+    <div class="bar2"><span class="lbl">速さ</span><div class="seg" id="speed"></div></div>
+    <div class="bar2"><span class="lbl">終わったら</span><div class="seg" id="endMode"></div></div>
+    <div class="bar2"><span class="lbl">選び方</span><div class="seg" id="order"></div></div>
+  </section>
+  <aside class="side">
+    <h3 style="margin-top:0">番組を選ぶ</h3>
+    <p class="hint">番組をタップして選びます。いくつでも選べて、選んだ番組の中からランダムに流れます。</p>
+    <div class="chs" id="chs"></div>
+    <h3>あなたの記録</h3>
+    <div class="stats">
+      <div class="st"><b id="sToday">0</b><span>今日の本数</span></div>
+      <div class="st"><b id="sStreak">0</b><span>連続日数</span></div>
+      <div class="st"><b id="sTotal">0</b><span>見た動画</span></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tHist" aria-selected="true">再生履歴</button>
+      <button role="tab" id="tFav" aria-selected="false">お気に入り</button>
+      <button role="tab" id="tAll" aria-selected="false">一覧</button>
+      <button role="tab" id="tFind" aria-selected="false">さがす</button>
+    </div>
+    <div id="findBox" hidden><input id="q" type="search" placeholder="タイトルで検索（例：Claude、ChatGPT）" autocomplete="off"></div>
+    <div class="list" id="list"></div>
+    <p class="keys">キーボード：<kbd>N</kbd> 次の1本　<kbd>Space</kbd> 再生/停止　<kbd>F</kbd> お気に入り</p>
+  </aside>
+</div>
+<footer id="foot"></footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const HEART = 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z';
+const YT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 7.2a2.6 2.6 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.6 2.6 0 0 0 2.4 7.2 27 27 0 0 0 2 12a27 27 0 0 0 .4 4.8 2.6 2.6 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.6 2.6 0 0 0 1.8-1.8A27 27 0 0 0 22 12a27 27 0 0 0-.4-4.8zM10 15V9l5.2 3z"/></svg>';
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
+const ENDS = [['stop','止まる'],['loop','くり返す'],['next','次へ']];
+const ORDERS = [['rand','ランダム'],['new','新しい動画を多めに']];
+const LS = 'ai-random-v1';
+
+let CH = [], CHM = {}, V = [], byId = new Map(), pools = {}, updated = '';
+// mode: 'all' = every program (new ones included automatically), 'pick' = only S.sel, 'fav' = favorites
+let S = {v:1, fav:[], seen:[], days:{}, hist:[], mode:'all', sel:[], speed:1, end:'next', order:'rand'};
+let seen = new Set(), fav = new Set();
+let cur = null, ready = false, alive = false, playing = false, countedFor = '', aliveTimer = 0, listenTimer = 0, tab = 'hist';
+
+const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function loadLocal(){
+  try { const r = JSON.parse(localStorage.getItem(LS) || 'null'); if (r && r.v === 1) Object.assign(S, r); } catch (e) {}
+  seen = new Set(S.seen); fav = new Set(S.fav);
+  S.sel = (S.sel || []).filter(k => CHM[k]);
+  if (S.mode === 'pick' && !S.sel.length) S.mode = 'all';
+  if (S.mode === 'fav' && !fav.size) S.mode = 'all';
+}
+function save(){
+  S.seen = [...seen]; S.fav = [...fav];
+  try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
+}
+const selKeys = () => S.mode === 'pick' ? S.sel : CH.map(c => c.k);
+
+function poolFor(){
+  if (S.mode === 'fav') return [...fav].map(id => byId.get(id)).filter(Boolean);
+  return selKeys().flatMap(k => pools[k] || []);
+}
+function weighted(list){
+  if (S.order !== 'new' || list.length < 2) return list[Math.floor(Math.random() * list.length)];
+  // newer videos get more weight: list is sorted newest first
+  const s = [...list].sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+  const w = s.map((_, i) => 1 / (1 + i * 0.15));
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < s.length; i++){ r -= w[i]; if (r <= 0) return s[i]; }
+  return s[0];
+}
+function pick(){
+  let p = poolFor();
+  if (!p.length) return null;
+  if (S.mode !== 'fav'){
+    // pick a program evenly first, so a big program doesn't crowd out a small one
+    const ks = [...new Set(p.map(v => v.c))];
+    const k = ks[Math.floor(Math.random() * ks.length)];
+    p = p.filter(v => v.c === k);
+  }
+  const recent = new Set(S.hist.slice(0, 20).map(h => h.i));
+  if (cur) recent.add(cur.i);
+  let c = p.filter(v => !recent.has(v.i));
+  if (!c.length) c = p.filter(v => !cur || v.i !== cur.i);
+  if (!c.length) c = p;
+  const fresh = c.filter(v => !seen.has(v.i));
+  if (fresh.length) c = fresh;
+  else if (S.mode !== 'fav') toast('この番組はひと通り見ました。2周目に入ります');
+  return weighted(c);
+}
+
+function send(func, args = []){
+  const w = $('yt').contentWindow;
+  if (w) w.postMessage(JSON.stringify({event:'command', func, args, id:1, channel:'widget'}), '*');
+}
+function startListening(){
+  clearInterval(listenTimer);
+  let n = 0;
+  listenTimer = setInterval(() => {
+    const w = $('yt').contentWindow;
+    if (w) w.postMessage(JSON.stringify({event:'listening', id:1, channel:'widget'}), '*');
+    if (ready || ++n > 40) clearInterval(listenTimer);
+  }, 250);
+}
+function embedUrl(id, auto){
+  const o = encodeURIComponent(location.origin && location.origin !== 'null' ? location.origin : '');
+  return 'https://www.youtube.com/embed/' + encodeURIComponent(id) + '?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&autoplay=' + (auto ? 1 : 0) + (o ? '&origin=' + o : '');
+}
+const watchUrl = v => (v.s ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + encodeURIComponent(v.i);
+
+function play(v, auto = true){
+  if (!v) return;
+  cur = v; countedFor = '';
+  $('stage').classList.toggle('tall', !!v.s);
+  showCover(false);
+  if (ready && alive){
+    send('loadVideoById', [{videoId: v.i, startSeconds: 0}]);
+    if (!auto) setTimeout(() => send('pauseVideo'), 400);
+  } else {
+    ready = false;
+    $('yt').src = embedUrl(v.i, auto);
+    startListening();
+    clearTimeout(aliveTimer);
+    aliveTimer = setTimeout(() => { if (!alive) showCover(true, 'このページの中で再生できない場合は、下のボタンでYouTubeを開いてください。見終わったら「次の1本」でまた選べます。'); }, 9000);
+  }
+  renderNow();
+}
+function showCover(on, msg){
+  $('cover').classList.toggle('on', on);
+  if (!on || !cur) return;
+  $('cover').style.setProperty('--cc', CHM[cur.c].hex);
+  $('coverTitle').textContent = cur.t;
+  $('coverMsg').textContent = msg || '';
+  $('coverOpen').href = watchUrl(cur);
+}
+function countView(){
+  if (!cur || countedFor === cur.i) return;
+  countedFor = cur.i;
+  seen.add(cur.i);
+  const d = dayKey();
+  S.days[d] = (S.days[d] || 0) + 1;
+  S.hist = [{i: cur.i, at: Date.now()}, ...S.hist.filter(h => h.i !== cur.i)].slice(0, 60);
+  save(); renderStats(); renderChs(); if (tab !== 'find') renderList();
+}
+function ended(){
+  if (S.end === 'loop'){ setTimeout(() => { send('seekTo', [0, true]); send('playVideo'); }, 600); return; }
+  if (S.end === 'next'){ toast('次の動画へ進みます'); setTimeout(() => play(pick()), 1400); }
+}
+
+window.addEventListener('message', e => {
+  if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)) return;
+  let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
+  if (!m || !m.event) return;
+  alive = true; showCover(false);
+  if (m.event === 'onReady' || m.event === 'initialDelivery'){ if (!ready){ ready = true; send('setPlaybackRate', [S.speed]); } }
+  let st = null;
+  if (m.event === 'onStateChange') st = m.info;
+  if (m.event === 'infoDelivery' && m.info && typeof m.info.playerState === 'number') st = m.info.playerState;
+  if (m.event === 'onError'){
+    showCover(true, 'この動画はアプリの中では再生できない設定です。YouTubeで開いて見られます。');
+    if (S.end === 'next') setTimeout(() => { if ($('cover').classList.contains('on')) play(pick()); }, 6000);
+  }
+  if (st === null) return;
+  if (st === 1){ playing = true; countView(); send('setPlaybackRate', [S.speed]); }
+  if (st === 2 || st === 0 || st === 5 || st === -1) playing = false;
+  $('ppPath').setAttribute('d', playing ? 'M7 5h4v14H7zm6 0h4v14h-4z' : 'M8 5v14l11-7z');
+  if (st === 0) ended();
+});
+
+function renderNow(){
+  if (!cur) return;
+  const c = CHM[cur.c];
+  const tag = $('nowTag'); tag.textContent = c.name; tag.style.setProperty('--cc', c.hex);
+  $('nowSub').textContent = cur.d ? cur.d + ' 公開' : '';
+  $('nowTitle').textContent = cur.t;
+  $('extras').innerHTML = '<a class="chip" href="' + esc(watchUrl(cur)) + '" target="_blank" rel="noopener">' + YT + 'YouTubeで開く</a>';
+  const on = fav.has(cur.i);
+  $('favBtn').setAttribute('aria-pressed', on);
+  $('favPath').setAttribute('fill', on ? 'currentColor' : 'none');
+}
+function card(k, name, sub, hex, list, on, extra = ''){
+  const total = list.length, w = list.filter(v => seen.has(v.i)).length;
+  return '<button class="ch' + extra + '" data-ch="' + esc(k) + '" aria-pressed="' + on + '" style="--cc:' + esc(hex) + '"><span class="ck">' + CHECK + '</span><b>' + esc(name) + '</b><small>' + esc(sub) + '</small>' +
+    (extra ? '<span class="dots">' + CH.map(c => '<i style="background:' + esc(c.hex) + '"></i>').join('') + '</span>' : '') +
+    '<span class="n">全' + total.toLocaleString() + '本・視聴 ' + w.toLocaleString() + '本</span><span class="pg"><i style="width:' + (total ? Math.max(w ? 2 : 0, w / total * 100) : 0).toFixed(1) + '%"></i></span></button>';
+}
+function renderChs(){
+  let h = '';
+  if (CH.length > 1) h += card('all', 'すべての番組', 'どの番組からも均等に選びます。新しく追加した番組も自動で入ります', '#f1f2f8', V, S.mode === 'all', ' wide');
+  h += CH.map(c => card(c.k, c.name, c.sub, c.hex, pools[c.k], S.mode === 'pick' ? S.sel.includes(c.k) : (S.mode === 'all' && CH.length === 1))).join('');
+  if (fav.size) h += card('fav', 'お気に入りだけ', 'ハートを付けた動画からランダム', '#ff8fb1', [...fav].map(id => byId.get(id)).filter(Boolean), S.mode === 'fav');
+  $('chs').innerHTML = h;
+}
+function streak(){
+  let n = 0; const d = new Date();
+  if (!S.days[dayKey(d)]) d.setDate(d.getDate() - 1);
+  while (S.days[dayKey(d)]){ n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function renderStats(){
+  const t = S.days[dayKey()] || 0, sk = streak();
+  $('sToday').textContent = t; $('sStreak').textContent = sk;
+  $('sTotal').textContent = V.filter(v => seen.has(v.i)).length + '/' + V.length;
+  $('todayTxt').textContent = '今日 ' + t + '本' + (sk > 1 ? '・' + sk + '日連続' : '');
+}
+function row(v, sub){
+  const c = CHM[v.c], on = fav.has(v.i);
+  return '<div class="it' + (seen.has(v.i) ? ' seen' : '') + '" style="--cc:' + esc(c.hex) + '"><span class="dot"></span><button class="t" data-play="' + esc(v.i) + '">' + esc(v.t) + '<small>' + esc(sub || (c.name + (v.d ? '・' + v.d : ''))) + '</small></button><button class="fv' + (on ? ' on' : '') + '" data-fav="' + esc(v.i) + '" aria-label="お気に入り"><svg viewBox="0 0 24 24"><path fill="' + (on ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" d="' + HEART + '"/></svg></button></div>';
+}
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'たった今' : m < 60 ? m + '分前' : m < 1440 ? Math.round(m / 60) + '時間前' : Math.round(m / 1440) + '日前'; };
+function renderList(){
+  let h = '';
+  if (tab === 'hist'){
+    const items = S.hist.map(x => [byId.get(x.i), x.at]).filter(x => x[0]);
+    h = items.length ? items.map(([v, at]) => row(v, CHM[v.c].name + '・' + ago(at))).join('') : '<div class="empty">まだ履歴はありません。「次の1本」から始めましょう</div>';
+  } else if (tab === 'fav'){
+    const items = [...fav].map(id => byId.get(id)).filter(Boolean).reverse();
+    h = items.length ? items.map(v => row(v)).join('') : '<div class="empty">気に入った動画のハートを押すと、ここに集まります</div>';
+  } else if (tab === 'all'){
+    const items = poolFor().slice().sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+    h = items.length ? items.map(v => row(v)).join('') : '<div class="empty">選んだ番組に動画がありません</div>';
+  } else {
+    const q = $('q').value.trim().toLowerCase();
+    if (!q) h = '<div class="empty">' + V.length.toLocaleString() + '本の中から探せます</div>';
+    else {
+      const items = V.filter(v => v.t.toLowerCase().includes(q)).slice(0, 80);
+      h = items.length ? items.map(v => row(v)).join('') : '<div class="empty">見つかりませんでした</div>';
+    }
+  }
+  $('list').innerHTML = h;
+}
+const renderSeg = (id, items, val) => { $(id).innerHTML = items.map(([v, l]) => '<button data-v="' + v + '" aria-pressed="' + (String(val) === String(v)) + '">' + l + '</button>').join(''); };
+const renderSpeed = () => renderSeg('speed', SPEEDS.map(s => [s, s + '×']), S.speed);
+const renderEnd = () => renderSeg('endMode', ENDS, S.end);
+const renderOrder = () => renderSeg('order', ORDERS, S.order);
+function renderAll(){ renderChs(); renderStats(); renderList(); renderSpeed(); renderEnd(); renderOrder(); renderNow(); }
+
+let tt = 0;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+function toggleFav(id){
+  if (fav.has(id)) fav.delete(id); else { fav.add(id); toast('お気に入りに入れました'); }
+  if (S.mode === 'fav' && !fav.size) S.mode = 'all';
+  save(); renderNow(); renderChs(); renderList();
+}
+function choose(k){
+  if (k === 'all'){ S.mode = 'all'; S.sel = []; }
+  else if (k === 'fav'){ S.mode = S.mode === 'fav' ? 'all' : 'fav'; }
+  else if (CH.length === 1){ S.mode = 'all'; }
+  else {
+    let sel = S.mode === 'pick' ? [...S.sel] : [];
+    sel = sel.includes(k) ? sel.filter(x => x !== k) : [...sel, k];
+    if (!sel.length || sel.length === CH.length){ S.mode = 'all'; S.sel = []; }
+    else { S.mode = 'pick'; S.sel = sel; }
+  }
+  save(); renderChs(); if (tab === 'all') renderList();
+  const names = S.mode === 'fav' ? 'お気に入り' : S.mode === 'all' ? 'すべての番組' : S.sel.map(x => CHM[x].name).join('、');
+  toast(names + 'から流します');
+  play(pick());
+}
+
+function bind(){
+  $('nextBtn').onclick = () => play(pick());
+  $('favBtn').onclick = () => cur && toggleFav(cur.i);
+  $('ppBtn').onclick = () => { if (!alive){ showCover(true, 'このページの中で再生できない場合は、下のボタンでYouTubeを開いてください。'); return; } send(playing ? 'pauseVideo' : 'playVideo'); };
+  $('coverOpen').onclick = () => countView();
+  $('endMode').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.end = b.dataset.v; renderEnd(); save(); toast({stop:'終わったら止まります', loop:'この動画をくり返し再生します', next:'終わったら次の動画へ進みます'}[S.end]); };
+  $('speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.speed = +b.dataset.v; renderSpeed(); send('setPlaybackRate', [S.speed]); save(); };
+  $('order').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.order = b.dataset.v; renderOrder(); save(); toast(S.order === 'new' ? '新しい動画が出やすくなります' : 'どの動画も同じ確率で選びます'); };
+  $('chs').onclick = e => { const b = e.target.closest('[data-ch]'); if (b) choose(b.dataset.ch); };
+  $('list').onclick = e => {
+    const f = e.target.closest('[data-fav]'); if (f){ toggleFav(f.dataset.fav); return; }
+    const p = e.target.closest('[data-play]'); if (p){ play(byId.get(p.dataset.play)); $('stage').scrollIntoView({behavior:'smooth', block:'start'}); }
+  };
+  const tabs = {tHist:'hist', tFav:'fav', tAll:'all', tFind:'find'};
+  for (const [id, k] of Object.entries(tabs)) $(id).onclick = () => {
+    tab = k; for (const i of Object.keys(tabs)) $(i).setAttribute('aria-selected', i === id);
+    $('findBox').hidden = k !== 'find'; renderList(); if (k === 'find') $('q').focus();
+  };
+  $('q').oninput = () => renderList();
+  $('yt').addEventListener('load', () => { if (!ready) startListening(); });
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'n' || e.key === 'ArrowRight'){ e.preventDefault(); play(pick()); }
+    else if (k === ' ' || k === 'k'){ if (e.target.matches('button')) return; e.preventDefault(); $('ppBtn').click(); }
+    else if (k === 'f'){ cur && toggleFav(cur.i); }
+  });
+}
+
+async function boot(){
+  try {
+    const res = await fetch('data.json', {cache: 'no-cache'});
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    CH = data.programs; updated = data.updated || '';
+    CHM = Object.fromEntries(CH.map(c => [c.k, c]));
+    for (const c of CH) pools[c.k] = [];
+    for (const v of data.videos){ if (pools[v.c] && !byId.has(v.i)){ pools[v.c].push(v); byId.set(v.i, v); } }
+    V = CH.flatMap(c => pools[c.k]);
+  } catch (e) {
+    $('load').textContent = '動画リストを読み込めませんでした。ページを開き直してください。';
+    return;
+  }
+  loadLocal();
+  $('foot').textContent = CH.length + '番組・' + V.length + '本の動画' + (updated ? '（' + updated.replace(/-/g, '/') + ' 取り込み）' : '');
+  $('load').hidden = true; $('app').hidden = false;
+  bind(); renderAll();
+  play(pick(), false);
+}
+boot();
+}
+</script>
+</body>
+</html>
