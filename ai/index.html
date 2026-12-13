@@ -141,7 +141,7 @@ kbd{background:var(--s2);border-radius:5px;padding:1px 6px;font-family:inherit;f
     <div class="bar2"><span class="lbl">速さ</span><div class="seg" id="speed"></div></div>
     <div class="bar2"><span class="lbl">終わったら</span><div class="seg" id="endMode"></div></div>
     <div class="bar2"><span class="lbl">選び方</span><div class="seg" id="order"></div></div>
-    <div class="sum" id="sum"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg>この動画の要約</h3><div id="sumBody"></div></div>
+    <div class="sum" id="sum" hidden><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg>この動画の要約</h3><div id="sumBody"></div></div>
   </section>
   <aside class="side">
     <h3 style="margin-top:0">番組を選ぶ</h3>
@@ -320,7 +320,8 @@ function openApp(v){
 }
 function renderSum(){
   const s = cur && cur.sum;
-  if (!s){ $('sumBody').innerHTML = '<p class="none">この動画の要約はまだ入っていません。</p>'; return; }
+  $('sum').hidden = !s;
+  if (!s) return;
   $('sumBody').innerHTML = (s.s ? '<p>' + esc(s.s) + '</p>' : '') + (s.p && s.p.length ? '<ul>' + s.p.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '');
 }
 function renderNow(){
