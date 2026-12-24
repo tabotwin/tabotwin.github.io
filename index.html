@@ -6,7 +6,7 @@
 <title>英会話YouTubeランダム再生</title>
 <meta name="description" content="4つの英会話チャンネルの動画リストからランダム再生するWebアプリ">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#16171d">
+<meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,45 +15,57 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <style>
   :root{
-    --bg:#16171d; --surface:#1f2129; --surface2:#262933; --text:#f2f2f5;
-    --muted:#a7abb8; --border:#343845; --accent:#e5484d; --accent2:#3e63dd;
+    --bg:#000000; --surface:#1c1c1e; --surface2:#2c2c2e; --text:#ffffff;
+    --muted:#aeaeb2; --border:#38383a; --accent:#ff3b30; --accent-soft:#ff6b61;
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0}
   body{background:var(--bg);color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
     -webkit-text-size-adjust:100%}
-  main{max-width:760px;margin:0 auto;padding:20px 16px 40px}
-  h1{font-size:1.55rem;line-height:1.3;margin:8px 0 6px}
-  .lead{color:var(--muted);font-size:.95rem;line-height:1.6;margin:0 0 18px}
-  .channels{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
-  @media (max-width:520px){.channels{grid-template-columns:1fr}}
+  main{max-width:760px;margin:0 auto;padding:24px 16px 40px}
+  h1{font-family:"Hiragino Mincho ProN","Hiragino Mincho Pro","Yu Mincho","YuMincho","MS PMincho",serif;
+    font-size:2rem;font-weight:600;line-height:1.35;letter-spacing:.02em;margin:10px 0 10px}
+  .lead{color:var(--muted);font-size:.95rem;line-height:1.7;margin:0 0 20px}
+  .channels{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
   .ch-btn{display:block;text-align:left;background:var(--surface);color:var(--text);
-    border:1px solid var(--border);border-radius:14px;padding:14px 16px;cursor:pointer;
-    font-size:1rem;width:100%}
-  .ch-btn .ch-name{font-weight:700;display:block;margin-bottom:4px}
-  .ch-btn .ch-sub{color:var(--muted);font-size:.82rem;display:block;line-height:1.5}
-  .ch-btn .ch-count{color:var(--accent);font-weight:700;font-size:.85rem;display:block;margin-top:6px}
-  .ch-btn.active{border-color:var(--accent2);background:var(--surface2)}
-  .stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+    border:1px solid var(--border);border-radius:20px;padding:18px;cursor:pointer;
+    font-size:1rem;width:100%;font-family:inherit}
+  .ch-btn .ch-name{font-weight:700;font-size:1.08rem;line-height:1.4;display:block;margin-bottom:6px;overflow-wrap:break-word}
+  .ch-btn .ch-sub{color:var(--muted);font-size:.85rem;display:block;line-height:1.55;overflow-wrap:break-word}
+  .ch-btn .ch-count{color:var(--accent);font-weight:700;font-size:.95rem;display:block;margin-top:10px}
+  .ch-btn.active{background:var(--accent);border-color:var(--accent);color:#000}
+  .ch-btn.active .ch-name{color:#000}
+  .ch-btn.active .ch-sub{color:#000}
+  .ch-btn.active .ch-count{color:#000}
+  @media (max-width:520px){
+    main{padding:18px 12px 36px}
+    h1{font-size:1.55rem}
+    .channels{gap:10px}
+    .ch-btn{border-radius:16px;padding:14px 12px}
+    .ch-btn .ch-name{font-size:.95rem}
+    .ch-btn .ch-sub{font-size:.78rem}
+    .ch-btn .ch-count{font-size:.88rem;margin-top:8px}
+  }
+  .stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:16px;overflow:hidden}
   .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .stage-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     color:var(--muted);font-size:.95rem;padding:16px;text-align:center}
   .poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
   .poster-btn{position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;cursor:pointer;
     display:flex;align-items:center;justify-content:center}
-  .poster-btn .playmark{width:76px;height:76px;border-radius:50%;background:rgba(229,72,77,.95);
+  .poster-btn .playmark{width:76px;height:76px;border-radius:50%;background:rgba(255,59,48,.95);
     color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;
     box-shadow:0 6px 24px rgba(0,0,0,.5)}
   .now{margin:14px 0 4px;font-size:.85rem;color:var(--muted)}
   .now-title{font-size:1.05rem;font-weight:700;line-height:1.5;margin:0 0 12px;word-break:break-word}
   .controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px}
   .btn-next{background:var(--accent);color:#fff;border:0;border-radius:999px;
-    padding:12px 22px;font-size:1rem;font-weight:700;cursor:pointer}
+    padding:12px 22px;font-size:1rem;font-weight:700;cursor:pointer;font-family:inherit}
   .btn-next:disabled{opacity:.45;cursor:default}
   .btn-ghost{background:var(--surface);color:var(--text);border:1px solid var(--border);
     border-radius:999px;padding:12px 18px;font-size:.95rem;cursor:pointer;text-decoration:none;
-    display:inline-flex;align-items:center}
+    display:inline-flex;align-items:center;font-family:inherit}
   .auto-note{color:var(--muted);font-size:.85rem;line-height:1.6}
   .history{margin-top:26px}
   .history h2{font-size:1rem;margin:0 0 8px}
@@ -61,20 +73,20 @@
   .history ul{list-style:none;margin:0;padding:0}
   .history li{border-top:1px solid var(--border)}
   .history button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);
-    padding:10px 4px;font-size:.92rem;cursor:pointer;line-height:1.5}
+    padding:10px 4px;font-size:.92rem;cursor:pointer;line-height:1.5;font-family:inherit}
   .history .h-ch{color:var(--muted);font-size:.78rem;display:block}
   .extra{margin-top:26px;background:var(--surface);border:1px solid var(--border);
-    border-radius:14px;padding:16px}
-  .extra-label{color:var(--muted);font-size:.8rem;margin:0 0 8px;letter-spacing:.04em}
+    border-radius:16px;padding:16px}
+  .extra-label{color:var(--accent-soft);font-size:.8rem;margin:0 0 8px;letter-spacing:.04em}
   .extra h3{margin:0 0 10px;font-size:1.05rem;line-height:1.5}
   .note-body{white-space:pre-wrap;word-break:break-word;font-size:.92rem;line-height:1.75;
     max-height:60vh;overflow:auto;margin:0}
   .kw{font-size:1.7rem;font-weight:800;margin:2px 0 12px;word-break:break-word}
-  .extra a{color:#8ab4ff;font-weight:700}
+  .extra a{color:var(--accent-soft);font-weight:700}
   .extra .none{color:var(--muted);font-size:.95rem;margin:0}
   footer{margin-top:34px;color:var(--muted);font-size:.8rem;line-height:1.7;border-top:1px solid var(--border);padding-top:14px}
   footer ul{margin:6px 0 0;padding-left:18px}
-  footer a{color:#8ab4ff}
+  footer a{color:var(--accent-soft)}
   [hidden]{display:none !important}
 </style>
 </head>
