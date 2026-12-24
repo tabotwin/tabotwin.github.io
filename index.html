@@ -78,7 +78,23 @@
   .history{margin-top:26px}
   .history h2{font-size:1rem;margin:0 0 8px}
   .h-empty{color:var(--muted);font-size:.88rem}
-  .history ul{list-style:none;margin:0;padding:0}
+  /* 履歴は5件分だけ表示し、それ以上は欄内スクロールにする。
+     1件の高さ ≒ 上下padding 20px + チャンネル名1行(0.78rem×1.5) + タイトル1行(0.92rem×1.5) + 区切り線1px ≒ 3.86rem。
+     5件分 ≒ 19.3rem なので max-height は 19.5rem。タイトルが2行に折り返すアイテムでは
+     5件目が少し覗く形になり、スクロールできる合図にもなる。 */
+  .history ul{list-style:none;margin:0;padding:0;
+    max-height:19.5rem;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;scrollbar-width:thin;
+    background:
+      linear-gradient(var(--bg) 30%, rgba(0,0,0,0)) center top,
+      linear-gradient(rgba(0,0,0,0), var(--bg) 70%) center bottom,
+      radial-gradient(farthest-side at 50% 0, rgba(255,255,255,.30), rgba(255,255,255,0)) center top,
+      radial-gradient(farthest-side at 50% 100%, rgba(255,255,255,.30), rgba(255,255,255,0)) center bottom;
+    background-repeat:no-repeat;
+    background-size:100% 36px, 100% 36px, 100% 12px, 100% 12px;
+    background-attachment:local, local, scroll, scroll}
+  .history ul::-webkit-scrollbar{width:6px}
+  .history ul::-webkit-scrollbar-thumb{background:var(--surface2);border-radius:3px}
   .history li{border-top:1px solid var(--border)}
   .history button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text);
     padding:10px 4px;font-size:.92rem;cursor:pointer;line-height:1.5;font-family:inherit}
@@ -366,6 +382,7 @@
     b.addEventListener("click", function () { playVideo(ch, v); startPlayback(); });
     li.appendChild(b);
     historyList.insertBefore(li, historyList.firstChild);
+    historyList.scrollTop = 0;
   }
 
   function loadNotes() {
