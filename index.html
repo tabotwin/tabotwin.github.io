@@ -49,6 +49,7 @@
   }
   .stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:16px;overflow:hidden}
   .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  #ytMount{position:absolute;inset:0;width:100%;height:100%}
   .stage-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     color:var(--muted);font-size:.95rem;padding:16px;text-align:center}
   .poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -219,8 +220,7 @@
   var bag = [];             // shuffled queue of indices
   var lastId = null;
   var current = null;       // current video object
-  var frameEl = null;
-  var playerState = -1;     // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
+  var playerState = -1;     // last known YT state: -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
   var hasPlayed = false;
   var playMode = "random";  // "random" | "repeat" | "stop"
   var playRate = 1;         // playback rate applied to the embed
@@ -277,18 +277,37 @@
     return v;
   }
 
-  function postToPlayer(obj) {
-    if (frameEl && frameEl.contentWindow) {
-      try { frameEl.contentWindow.postMessage(JSON.stringify(obj), "https://www.youtube.com"); } catch (e) {}
-    }
-  }
-  function command(func, args) {
-    postToPlayer({ event: "command", func: func, args: args || [], id: "ytp", channel: "widget" });
+  // ---- YouTube IFrame Player API ----
+  // Player control goes through the official API (YT.Player) instead of
+  // hand-rolled postMessage, so state events (esp. ENDED) are delivered
+  // reliably and the actual player state can always be queried directly.
+  var player = null;        // YT.Player instance
+  var playerReady = false;  // onReady has fired for the current player
+  var wantPlayback = false; // playback of `current` has been requested
+  var PS = { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
+  var ytReadyPromise = null;
+
+  function loadYtApi() {
+    if (ytReadyPromise) return ytReadyPromise;
+    ytReadyPromise = new Promise(function (resolve) {
+      if (window.YT && YT.Player) { resolve(); return; }
+      var prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = function () {
+        if (typeof prev === "function") { try { prev(); } catch (e) {} }
+        resolve();
+      };
+      var tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(tag);
+    });
+    return ytReadyPromise;
   }
 
   function applyRate() {
-    // Re-apply the selected playback rate; harmless if the player ignores it.
-    try { command("setPlaybackRate", [playRate]); } catch (e) {}
+    // Re-apply the selected playback rate on the live player.
+    if (player && playerReady) {
+      try { player.setPlaybackRate(playRate); } catch (e) {}
+    }
   }
 
   function clearWatchdog() {
@@ -299,114 +318,136 @@
     clearWatchdog();
     watchdogTimer = setTimeout(function () {
       watchdogTimer = null;
-      // Playback never started (state=1 never arrived): fall back to the
+      // Playback never started (PLAYING never arrived): fall back to the
       // poster so the user is not stuck on a black, dead player.
       if (!hasPlayed && current) {
-        if (frameEl) { frameEl.remove(); frameEl = null; }
-        playerState = -1;
         btnPlayPause.hidden = true;
         showPoster(current);
       }
     }, 10000);
   }
 
-  function buildFrame(id) {
-    if (frameEl) { frameEl.remove(); frameEl = null; }
-    playerState = -1; hasPlayed = false;
-    var ifr = document.createElement("iframe");
-    ifr.src = "https://www.youtube.com/embed/" + id +
-      "?autoplay=1&playsinline=1&rel=0&enablejsapi=1";
-    ifr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-    ifr.setAttribute("allow", "accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen");
-    ifr.setAttribute("allowfullscreen", "");
-    ifr.addEventListener("load", function () {
-      postToPlayer({ event: "listening", id: "ytp", channel: "widget" });
-      command("addEventListener", ["onStateChange"]);
-      command("addEventListener", ["onError"]);
-      applyRate();
-    });
-    stage.appendChild(ifr);
-    frameEl = ifr;
-    startWatchdog();
+  function destroyPlayer() {
+    if (player) {
+      try { player.destroy(); } catch (e) {}
+      player = null;
+    }
+    playerReady = false;
+    var m = document.getElementById("ytMount");
+    if (m && m.parentNode) m.parentNode.removeChild(m);
   }
 
-  window.addEventListener("message", function (ev) {
-    if (!frameEl || ev.source !== frameEl.contentWindow) return;
-    var data;
-    try { data = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
-    if (!data || typeof data !== "object") return;
-    if (data.event === "onStateChange") handleState(data.info);
-    if (data.event === "onError") handleError();
-    // infoDelivery is used ONLY to answer getPlayerState resync queries:
-    // it syncs the local state variable and button label, and never drives
-    // playback actions (those come exclusively from onStateChange).
-    if (data.event === "infoDelivery" && data.info && typeof data.info.playerState === "number") {
-      resyncState(data.info.playerState);
+  function createPlayer() {
+    destroyPlayer();
+    var mount = document.createElement("div");
+    mount.id = "ytMount";
+    stage.appendChild(mount);
+    loadYtApi().then(function () {
+      // The user may have moved on (poster shown / another video) meanwhile.
+      if (!wantPlayback || player || !current) return;
+      if (!window.YT || !YT.Player) { showPoster(current); return; }
+      player = new YT.Player("ytMount", {
+        width: "100%",
+        height: "100%",
+        playerVars: { playsinline: 1, rel: 0 },
+        events: {
+          onReady: function (ev) {
+            playerReady = true;
+            applyRate();
+            if (wantPlayback && current) {
+              hasPlayed = false;
+              try { ev.target.loadVideoById(current.i); } catch (e) {}
+            }
+          },
+          onStateChange: function (ev) { handleState(ev.data); },
+          onError: function () { handleError(); }
+        }
+      });
+    });
+  }
+
+  function loadAndPlay(id) {
+    // Load a video into the live player, or create the player if needed.
+    // Used for poster taps, auto-advance and repeat alike, so the flow
+    // always starts from a user-gesture-initiated player.
+    hasPlayed = false;
+    startWatchdog();
+    if (player && playerReady) {
+      try { player.loadVideoById(id); return; } catch (e) {}
     }
-  });
+    if (player) {
+      // Creation is already in flight; onReady loads `current`.
+      return;
+    }
+    createPlayer();
+  }
 
   function handleError() {
-    // YouTube-side error: fall back to the poster so playback can be retried.
+    // YouTube-side error (onError): fall back to the poster so playback
+    // can be retried with a tap.
     clearWatchdog();
-    if (frameEl) { frameEl.remove(); frameEl = null; }
     playerState = -1; hasPlayed = false;
     btnPlayPause.hidden = true;
     if (current) showPoster(current);
   }
 
-  function resyncState(s) {
+  function resyncPlayerState() {
     // Align the local state and the play/pause button with the player's
-    // actual state, without triggering any state-change side effects.
+    // actual state (queried directly), without triggering side effects.
+    if (!player || !playerReady) return;
+    var s;
+    try { s = player.getPlayerState(); } catch (e) { return; }
+    if (typeof s !== "number") return;
     playerState = s;
-    if (!frameEl) return;
-    if (s === 1) {
+    if (s === PS.PLAYING) {
       btnPlayPause.hidden = false;
       btnPlayPause.textContent = "一時停止";
-    } else if (s === 2) {
+    } else if (s === PS.PAUSED) {
       btnPlayPause.hidden = false;
       btnPlayPause.textContent = "再生";
     }
   }
 
-  function queryPlayerState() {
-    if (frameEl) command("getPlayerState");
-  }
-
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) queryPlayerState();
+    if (!document.hidden) resyncPlayerState();
   });
-  window.addEventListener("focus", queryPlayerState);
+  window.addEventListener("focus", resyncPlayerState);
 
   function handleState(s) {
+    // YT.PlayerState values delivered by the API's onStateChange.
+    // The branch on ENDED is the same for every video kind (shorts and
+    // normal videos alike); nothing here keys off the video type.
     playerState = s;
-    if (s === 1) {
+    if (s === PS.PLAYING) {
       clearWatchdog();
       hasPlayed = true;
       btnPlayPause.hidden = false;
       btnPlayPause.textContent = "一時停止";
       applyRate(); // make sure the selected rate sticks on each new video
     }
-    if (s === 2) { btnPlayPause.textContent = "再生"; }
-    if (s === 0 && hasPlayed) {
+    if (s === PS.PAUSED) { btnPlayPause.textContent = "再生"; }
+    if (s === PS.ENDED && hasPlayed) {
       hasPlayed = false;
       if (playMode === "repeat") {
         // replay the same video from the start
-        startPlayback();
+        loadAndPlay(current.i);
       } else if (playMode === "stop") {
         // stop after one video: return to the poster so it can be replayed with a tap
         if (current) showPoster(current);
         btnPlayPause.hidden = true;
       } else {
-        // random: advance to the next video
-        playRandom(currentCh);
-        startPlayback();
+        // random: advance to the next video on the same live player
+        var v = pickNext(currentCh);
+        setCurrent(currentCh, v);
+        loadAndPlay(v.i);
       }
     }
   }
 
   function showPoster(v) {
+    wantPlayback = false;
     clearWatchdog();
-    if (frameEl) { frameEl.remove(); frameEl = null; }
+    destroyPlayer();
     stageEmpty.hidden = true;
     poster.src = "https://i.ytimg.com/vi/" + v.i + "/hqdefault.jpg";
     poster.hidden = false;
@@ -505,9 +546,10 @@
 
   function startPlayback() {
     if (!current) return;
+    wantPlayback = true;
     poster.hidden = true;
     posterBtn.hidden = true;
-    buildFrame(current.i);
+    loadAndPlay(current.i);
   }
 
   posterBtn.addEventListener("click", startPlayback);
@@ -519,11 +561,21 @@
     startPlayback();
   });
   btnNext.addEventListener("click", function () {
-    if (currentCh) { playRandom(currentCh); startPlayback(); }
+    if (!currentCh) return;
+    var v = pickNext(currentCh);
+    setCurrent(currentCh, v);
+    startPlayback();
   });
   btnPlayPause.addEventListener("click", function () {
-    if (playerState === 1) command("pauseVideo");
-    else command("playVideo");
+    // Judge by the player's actual state, not a cached variable, so the
+    // button can never send the wrong command after a missed event.
+    if (!player || !playerReady) return;
+    var s;
+    try { s = player.getPlayerState(); } catch (e) { return; }
+    try {
+      if (s === PS.PLAYING || s === PS.BUFFERING) player.pauseVideo();
+      else player.playVideo();
+    } catch (e) {}
   });
 
   modeBtns.forEach(function (b) {
@@ -551,6 +603,8 @@
       playRandom(ch);
     });
   });
+
+  loadYtApi(); // preload the IFrame Player API so the first tap is responsive
 
   fetch("data.json").then(function (r) { return r.json(); }).then(function (d) {
     DATA = d;
