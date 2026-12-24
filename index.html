@@ -155,6 +155,7 @@
 
   <div class="controls">
     <button class="btn-next" id="btnNext" type="button" disabled>次の動画（ランダム）</button>
+    <button class="btn-ghost" id="btnReplay" type="button" hidden>この動画を再生し直す</button>
     <button class="btn-ghost" id="btnPlayPause" type="button" hidden>一時停止</button>
     <a class="btn-ghost" id="linkYt" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>YouTubeで開く</a>
   </div>
@@ -223,6 +224,7 @@
   var hasPlayed = false;
   var playMode = "random";  // "random" | "repeat" | "stop"
   var playRate = 1;         // playback rate applied to the embed
+  var watchdogTimer = null; // returns to the poster if playback never starts
 
   var stage = document.getElementById("stage");
   var stageEmpty = document.getElementById("stageEmpty");
@@ -231,6 +233,7 @@
   var nowChannel = document.getElementById("nowChannel");
   var nowTitle = document.getElementById("nowTitle");
   var btnNext = document.getElementById("btnNext");
+  var btnReplay = document.getElementById("btnReplay");
   var btnPlayPause = document.getElementById("btnPlayPause");
   var linkYt = document.getElementById("linkYt");
   var historyList = document.getElementById("historyList");
@@ -288,6 +291,25 @@
     try { command("setPlaybackRate", [playRate]); } catch (e) {}
   }
 
+  function clearWatchdog() {
+    if (watchdogTimer !== null) { clearTimeout(watchdogTimer); watchdogTimer = null; }
+  }
+
+  function startWatchdog() {
+    clearWatchdog();
+    watchdogTimer = setTimeout(function () {
+      watchdogTimer = null;
+      // Playback never started (state=1 never arrived): fall back to the
+      // poster so the user is not stuck on a black, dead player.
+      if (!hasPlayed && current) {
+        if (frameEl) { frameEl.remove(); frameEl = null; }
+        playerState = -1;
+        btnPlayPause.hidden = true;
+        showPoster(current);
+      }
+    }, 10000);
+  }
+
   function buildFrame(id) {
     if (frameEl) { frameEl.remove(); frameEl = null; }
     playerState = -1; hasPlayed = false;
@@ -300,10 +322,12 @@
     ifr.addEventListener("load", function () {
       postToPlayer({ event: "listening", id: "ytp", channel: "widget" });
       command("addEventListener", ["onStateChange"]);
+      command("addEventListener", ["onError"]);
       applyRate();
     });
     stage.appendChild(ifr);
     frameEl = ifr;
+    startWatchdog();
   }
 
   window.addEventListener("message", function (ev) {
@@ -312,14 +336,51 @@
     try { data = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
     if (!data || typeof data !== "object") return;
     if (data.event === "onStateChange") handleState(data.info);
+    if (data.event === "onError") handleError();
+    // infoDelivery is used ONLY to answer getPlayerState resync queries:
+    // it syncs the local state variable and button label, and never drives
+    // playback actions (those come exclusively from onStateChange).
     if (data.event === "infoDelivery" && data.info && typeof data.info.playerState === "number") {
-      handleState(data.info.playerState);
+      resyncState(data.info.playerState);
     }
   });
+
+  function handleError() {
+    // YouTube-side error: fall back to the poster so playback can be retried.
+    clearWatchdog();
+    if (frameEl) { frameEl.remove(); frameEl = null; }
+    playerState = -1; hasPlayed = false;
+    btnPlayPause.hidden = true;
+    if (current) showPoster(current);
+  }
+
+  function resyncState(s) {
+    // Align the local state and the play/pause button with the player's
+    // actual state, without triggering any state-change side effects.
+    playerState = s;
+    if (!frameEl) return;
+    if (s === 1) {
+      btnPlayPause.hidden = false;
+      btnPlayPause.textContent = "一時停止";
+    } else if (s === 2) {
+      btnPlayPause.hidden = false;
+      btnPlayPause.textContent = "再生";
+    }
+  }
+
+  function queryPlayerState() {
+    if (frameEl) command("getPlayerState");
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) queryPlayerState();
+  });
+  window.addEventListener("focus", queryPlayerState);
 
   function handleState(s) {
     playerState = s;
     if (s === 1) {
+      clearWatchdog();
       hasPlayed = true;
       btnPlayPause.hidden = false;
       btnPlayPause.textContent = "一時停止";
@@ -344,6 +405,7 @@
   }
 
   function showPoster(v) {
+    clearWatchdog();
     if (frameEl) { frameEl.remove(); frameEl = null; }
     stageEmpty.hidden = true;
     poster.src = "https://i.ytimg.com/vi/" + v.i + "/hqdefault.jpg";
@@ -358,6 +420,7 @@
     linkYt.href = "https://www.youtube.com/watch?v=" + v.i;
     linkYt.hidden = false;
     btnNext.disabled = false;
+    btnReplay.hidden = false;
     btnPlayPause.hidden = true;
     addHistory(ch, v);
     renderPanel(ch, v);
@@ -448,6 +511,13 @@
   }
 
   posterBtn.addEventListener("click", startPlayback);
+  btnReplay.addEventListener("click", function () {
+    // Rebuild the player from scratch for the current video, whatever
+    // state the old frame was stuck in.
+    if (!current) return;
+    showPoster(current);
+    startPlayback();
+  });
   btnNext.addEventListener("click", function () {
     if (currentCh) { playRandom(currentCh); startPlayback(); }
   });
