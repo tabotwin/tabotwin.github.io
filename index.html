@@ -414,13 +414,9 @@
       // Body text is the main content, shown inline in the app.
       html += "<h3>♦︎" + esc(note.title || v.t) + "</h3>";
       html += '<p class="note-body">' + esc(note.body) + "</p>";
-      if (hasLink) {
-        html += '<p class="note-link-sub"><a href="' + esc(v.m) + '" target="_blank" rel="noopener">メモアプリで開く</a></p>';
-      }
     } else if (hasLink) {
-      // Link-only memo: say so explicitly instead of showing just a link.
-      html += '<p class="note-link-note">この動画のメモはメモアプリ側にだけあり、本文はアプリ内に取り込まれていません。下のリンクからメモアプリで開けます。</p>';
-      html += '<p class="note-link-sub"><a href="' + esc(v.m) + '" target="_blank" rel="noopener">メモアプリで開く</a></p>';
+      // Link-only memo: the shared link is intentionally not shown; text only.
+      html += '<p class="none">この動画のメモ本文はアプリ内に取り込まれていません。</p>';
     } else {
       html = '<p class="none">この動画のメモはありません。</p>';
     }
