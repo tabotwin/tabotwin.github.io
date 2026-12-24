@@ -66,7 +66,15 @@
   .btn-ghost{background:var(--surface);color:var(--text);border:1px solid var(--border);
     border-radius:999px;padding:12px 18px;font-size:.95rem;cursor:pointer;text-decoration:none;
     display:inline-flex;align-items:center;font-family:inherit}
+  .opt-group{margin:14px 0 4px}
+  .opt-label{color:var(--muted);font-size:.82rem;margin:0 0 8px;letter-spacing:.03em}
+  .seg{display:flex;gap:8px;flex-wrap:wrap}
+  .seg-btn{background:var(--surface);color:var(--text);border:1px solid var(--border);
+    border-radius:999px;padding:9px 16px;font-size:.92rem;cursor:pointer;font-family:inherit}
+  .seg-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
   .auto-note{color:var(--muted);font-size:.85rem;line-height:1.6}
+  .note-link-sub{font-size:.85rem;margin:12px 0 0}
+  .note-link-note{color:var(--muted);font-size:.9rem;line-height:1.7;margin:0 0 6px}
   .history{margin-top:26px}
   .history h2{font-size:1rem;margin:0 0 8px}
   .h-empty{color:var(--muted);font-size:.88rem}
@@ -134,7 +142,28 @@
     <button class="btn-ghost" id="btnPlayPause" type="button" hidden>一時停止</button>
     <a class="btn-ghost" id="linkYt" href="https://www.youtube.com" target="_blank" rel="noopener" hidden>YouTubeで開く</a>
   </div>
-  <p class="auto-note">チャンネルを選ぶと動画のサムネイルが表示されます。最初の1本は、動画の中央にある再生ボタンを押すと始まります。再生が始まれば、1本終わるごとに自動で次の動画が再生されます。同じ動画が続けて出ることはありません。</p>
+  <div class="opt-group" id="modeGroup">
+    <p class="opt-label">再生モード</p>
+    <div class="seg" role="group" aria-label="再生モード">
+      <button class="seg-btn active" type="button" data-mode="random">ランダム再生</button>
+      <button class="seg-btn" type="button" data-mode="repeat">繰り返し再生</button>
+      <button class="seg-btn" type="button" data-mode="stop">再生後停止</button>
+    </div>
+  </div>
+
+  <div class="opt-group" id="rateGroup">
+    <p class="opt-label">再生速度</p>
+    <div class="seg" role="group" aria-label="再生速度">
+      <button class="seg-btn" type="button" data-rate="0.5">0.5倍</button>
+      <button class="seg-btn" type="button" data-rate="0.75">0.75倍</button>
+      <button class="seg-btn active" type="button" data-rate="1">1倍（標準）</button>
+      <button class="seg-btn" type="button" data-rate="1.25">1.25倍</button>
+      <button class="seg-btn" type="button" data-rate="1.5">1.5倍</button>
+      <button class="seg-btn" type="button" data-rate="2">2倍</button>
+    </div>
+  </div>
+
+  <p class="auto-note">チャンネルを選ぶと動画のサムネイルが表示されます。最初の1本は、動画の中央にある再生ボタンを押すと始まります。「ランダム再生」では1本終わるごとに自動で次の動画が再生され、同じ動画が続けて出ることはありません。「繰り返し再生」では同じ動画を繰り返し、「再生後停止」では1本終わると止まります。</p>
 
   <section class="history" aria-label="再生履歴">
     <h2>このセッションの再生履歴</h2>
@@ -176,6 +205,8 @@
   var frameEl = null;
   var playerState = -1;     // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
   var hasPlayed = false;
+  var playMode = "random";  // "random" | "repeat" | "stop"
+  var playRate = 1;         // playback rate applied to the embed
 
   var stage = document.getElementById("stage");
   var stageEmpty = document.getElementById("stageEmpty");
@@ -192,6 +223,8 @@
   var extraLabel = document.getElementById("extraLabel");
   var extraContent = document.getElementById("extraContent");
   var chBtns = Array.prototype.slice.call(document.querySelectorAll(".ch-btn"));
+  var modeBtns = Array.prototype.slice.call(document.querySelectorAll("[data-mode]"));
+  var rateBtns = Array.prototype.slice.call(document.querySelectorAll("[data-rate]"));
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -234,6 +267,11 @@
     postToPlayer({ event: "command", func: func, args: args || [], id: "ytp", channel: "widget" });
   }
 
+  function applyRate() {
+    // Re-apply the selected playback rate; harmless if the player ignores it.
+    try { command("setPlaybackRate", [playRate]); } catch (e) {}
+  }
+
   function buildFrame(id) {
     if (frameEl) { frameEl.remove(); frameEl = null; }
     playerState = -1; hasPlayed = false;
@@ -246,6 +284,7 @@
     ifr.addEventListener("load", function () {
       postToPlayer({ event: "listening", id: "ytp", channel: "widget" });
       command("addEventListener", ["onStateChange"]);
+      applyRate();
     });
     stage.appendChild(ifr);
     frameEl = ifr;
@@ -264,13 +303,27 @@
 
   function handleState(s) {
     playerState = s;
-    if (s === 1) { hasPlayed = true; btnPlayPause.hidden = false; btnPlayPause.textContent = "一時停止"; }
+    if (s === 1) {
+      hasPlayed = true;
+      btnPlayPause.hidden = false;
+      btnPlayPause.textContent = "一時停止";
+      applyRate(); // make sure the selected rate sticks on each new video
+    }
     if (s === 2) { btnPlayPause.textContent = "再生"; }
     if (s === 0 && hasPlayed) {
-      // ended -> auto-advance
       hasPlayed = false;
-      playRandom(currentCh);
-      startPlayback();
+      if (playMode === "repeat") {
+        // replay the same video from the start
+        startPlayback();
+      } else if (playMode === "stop") {
+        // stop after one video: return to the poster so it can be replayed with a tap
+        if (current) showPoster(current);
+        btnPlayPause.hidden = true;
+      } else {
+        // random: advance to the next video
+        playRandom(currentCh);
+        startPlayback();
+      }
     }
   }
 
@@ -358,13 +411,17 @@
     var note = notesData ? notesData[v.i] : null;
     var html = "";
     if (note && note.body) {
+      // Body text is the main content, shown inline in the app.
       html += "<h3>♦︎" + esc(note.title || v.t) + "</h3>";
       html += '<p class="note-body">' + esc(note.body) + "</p>";
-    }
-    if (hasLink) {
-      html += '<p><a href="' + esc(v.m) + '" target="_blank" rel="noopener">メモアプリのメモを開く</a></p>';
-    }
-    if (!html) {
+      if (hasLink) {
+        html += '<p class="note-link-sub"><a href="' + esc(v.m) + '" target="_blank" rel="noopener">メモアプリで開く</a></p>';
+      }
+    } else if (hasLink) {
+      // Link-only memo: say so explicitly instead of showing just a link.
+      html += '<p class="note-link-note">この動画のメモはメモアプリ側にだけあり、本文はアプリ内に取り込まれていません。下のリンクからメモアプリで開けます。</p>';
+      html += '<p class="note-link-sub"><a href="' + esc(v.m) + '" target="_blank" rel="noopener">メモアプリで開く</a></p>';
+    } else {
       html = '<p class="none">この動画のメモはありません。</p>';
     }
     extraContent.innerHTML = html;
@@ -386,10 +443,27 @@
     else command("playVideo");
   });
 
+  modeBtns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      playMode = b.getAttribute("data-mode");
+      modeBtns.forEach(function (x) { x.classList.toggle("active", x === b); });
+    });
+  });
+
+  rateBtns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      var r = parseFloat(b.getAttribute("data-rate"));
+      if (!isNaN(r)) playRate = r;
+      rateBtns.forEach(function (x) { x.classList.toggle("active", x === b); });
+      applyRate();
+    });
+  });
+
   chBtns.forEach(function (b) {
     b.addEventListener("click", function () {
       var ch = b.getAttribute("data-ch");
       chBtns.forEach(function (x) { x.classList.toggle("active", x === b); });
+      if (ch === "jpn") loadNotes(); // preload memo bodies so the panel is ready when a video is shown
       bag = [];
       playRandom(ch);
     });
