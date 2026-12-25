@@ -125,7 +125,7 @@
   button:focus-visible,a:focus-visible{outline:3px solid var(--accent-soft);outline-offset:2px}
   .poster{z-index:2}
   .poster-btn{z-index:3}
-  #ytMount{z-index:1;visibility:hidden}
+  #ytMount{z-index:1}
   .extra .err{color:#ffb3ab;font-size:.95rem;margin:0}
   .retry-btn{margin-top:10px;background:var(--surface2);color:var(--text);border:1px solid var(--border);
     border-radius:999px;padding:10px 18px;min-height:44px;font-size:.95rem;cursor:pointer;font-family:inherit}
@@ -215,7 +215,7 @@
   </section>
 
   <footer>
-    <p>GitHub版 ver 2026-12-26.6</p>
+    <p>GitHub版 ver 2026-12-26.7</p>
     <ul>
       <li><a href="https://docs.google.com/document/d/1mnCRprrPw_2BRYrv7EmOyMO4nJGpfZeY_DSeWUncIBU/edit" target="_blank" rel="noopener">JPN English 動画一覧表</a></li>
       <li><a href="https://docs.google.com/document/d/13lsUoZI6f05JvMmTWkBTBay0Lccpxmns753WTd-i50Y/edit" target="_blank" rel="noopener">サイモンのイキれる英語教室 動画一覧表</a></li>
@@ -337,34 +337,25 @@
     }
   }
 
-  var mountEl = null;       // the div the YT.Player replaces
-  var creatingPlayer = false;
-
-  function showMount() { if (mountEl) mountEl.style.visibility = "visible"; }
-  function hideMount() { if (mountEl) mountEl.style.visibility = "hidden"; }
-
   function destroyPlayer() {
     if (player) {
       try { player.destroy(); } catch (e) {}
       player = null;
     }
     playerReady = false;
-    creatingPlayer = false;
-    if (mountEl && mountEl.parentNode) mountEl.parentNode.removeChild(mountEl);
-    mountEl = null;
+    var m = document.getElementById("ytMount");
+    if (m && m.parentNode) m.parentNode.removeChild(m);
   }
 
-  // Create the player ahead of time (on page load) so that a tap on a
-  // channel button can call loadVideoById on an already-ready player,
-  // keeping the call inside the user-gesture window as much as possible.
-  function ensurePlayer() {
-    if (player || creatingPlayer) return;
-    creatingPlayer = true;
-    mountEl = document.createElement("div");
-    mountEl.id = "ytMount";
-    stage.appendChild(mountEl);
+  function createPlayer() {
+    destroyPlayer();
+    var mount = document.createElement("div");
+    mount.id = "ytMount";
+    stage.appendChild(mount);
     loadYtApi().then(function () {
-      if (!window.YT || !YT.Player) { creatingPlayer = false; if (wantPlayback && current) showPoster(current); return; }
+      // The user may have moved on (poster shown / another video) meanwhile.
+      if (!wantPlayback || player || !current) return;
+      if (!window.YT || !YT.Player) { showPoster(current); return; }
       player = new YT.Player("ytMount", {
         width: "100%",
         height: "100%",
@@ -372,16 +363,10 @@
         events: {
           onReady: function (ev) {
             playerReady = true;
-            creatingPlayer = false;
-            // The API replaces the mount div with an iframe; keep a handle
-            // on it so visibility can be toggled for the poster.
-            mountEl = document.getElementById("ytMount");
             applyRate();
             if (wantPlayback && current) {
               hasPlayed = false;
               try { ev.target.loadVideoById(current.i); } catch (e) {}
-            } else {
-              hideMount();
             }
           },
           onStateChange: function (ev) { handleState(ev.data); },
@@ -392,14 +377,17 @@
   }
 
   function loadAndPlay(id) {
-    // Load a video into the live player, creating it first if needed.
+    // Load a video into the live player, or create the player if needed.
     // Used for poster taps, auto-advance and repeat alike.
     hasPlayed = false;
-    showMount();
     if (player && playerReady) {
       try { player.loadVideoById(id); return; } catch (e) {}
     }
-    ensurePlayer(); // onReady loads `current` when wantPlayback is set
+    if (player) {
+      // Creation is already in flight; onReady loads `current`.
+      return;
+    }
+    createPlayer();
   }
 
   function handleError() {
@@ -472,8 +460,7 @@
     wantPlayback = false;
     playStatus = "";
     renderStatus();
-    if (player && playerReady) { try { player.stopVideo(); } catch (e) {} }
-    hideMount();
+    destroyPlayer();
     stageEmpty.hidden = true;
     poster.src = "https://i.ytimg.com/vi/" + v.i + "/hqdefault.jpg";
     poster.alt = v.t;
@@ -614,8 +601,10 @@
 
   posterBtn.addEventListener("click", startPlayback);
   btnReplay.addEventListener("click", function () {
-    // Load the current video again from the beginning.
+    // Rebuild the player from scratch for the current video, whatever
+    // state the old frame was stuck in.
     if (!current) return;
+    showPoster(current);
     startPlayback();
   });
   btnNext.addEventListener("click", function () {
@@ -671,7 +660,7 @@
     });
   });
 
-  loadYtApi().then(function () { ensurePlayer(); }); // preload API and pre-create the player so the first tap can load at once
+  loadYtApi(); // preload the IFrame Player API so the first tap is responsive
 
   fetch("data.json").then(function (r) {
     if (!r.ok) throw new Error("http " + r.status);
