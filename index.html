@@ -50,7 +50,7 @@
   .stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:16px;overflow:hidden}
   .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   #ytMount{position:absolute;inset:0;width:100%;height:100%}
-  .stage-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  .stage-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     color:var(--muted);font-size:.95rem;padding:16px;text-align:center}
   .poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
   .poster-btn{position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;cursor:pointer;
@@ -58,7 +58,8 @@
   .poster-btn .playmark{width:76px;height:76px;border-radius:50%;background:rgba(255,59,48,.95);
     color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;
     box-shadow:0 6px 24px rgba(0,0,0,.5)}
-  .now{margin:14px 0 4px;font-size:.85rem;color:var(--muted)}
+  .now-status{margin:12px 0 0;font-size:1.02rem;font-weight:800;color:var(--accent-soft);min-height:1.3em}
+  .now{margin:2px 0 4px;font-size:.85rem;color:var(--muted)}
   .now-title{font-size:1.05rem;font-weight:700;line-height:1.5;margin:0 0 12px;word-break:break-word}
   .controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px}
   .btn-next{background:var(--accent);color:#fff;border:0;border-radius:999px;
@@ -119,6 +120,15 @@
   .poster-btn .playmark .pl{font-size:.78rem;font-weight:700;letter-spacing:.08em}
   .reload-btn{margin-top:12px;background:var(--accent);color:#fff;border:0;border-radius:999px;
     padding:12px 22px;min-height:48px;font-size:1rem;font-weight:700;cursor:pointer;font-family:inherit}
+  .ch-btn.active .ch-name{text-decoration:underline;text-underline-offset:3px}
+  .ch-btn.active{box-shadow:0 0 0 3px #fff inset}
+  button:focus-visible,a:focus-visible{outline:3px solid var(--accent-soft);outline-offset:2px}
+  .poster{z-index:2}
+  .poster-btn{z-index:3}
+  #ytMount{z-index:1;visibility:hidden}
+  .extra .err{color:#ffb3ab;font-size:.95rem;margin:0}
+  .retry-btn{margin-top:10px;background:var(--surface2);color:var(--text);border:1px solid var(--border);
+    border-radius:999px;padding:10px 18px;min-height:44px;font-size:.95rem;cursor:pointer;font-family:inherit}
   [hidden]{display:none !important}
 </style>
 </head>
@@ -158,7 +168,8 @@
     </button>
   </div>
 
-  <p class="now" id="nowChannel" aria-live="polite"></p>
+  <p class="now-status" id="nowStatus" aria-live="polite"></p>
+  <p class="now" id="nowChannel"></p>
   <p class="now-title" id="nowTitle"></p>
 
   <div class="controls">
@@ -190,6 +201,8 @@
 
   <p class="auto-note">チャンネルを選ぶと、すぐに再生が始まります。環境によって自動で始まらないときは、動画の中央にある再生ボタンを押してください。「ランダム再生」では1本終わるごとに自動で次の動画が再生され、同じ動画が続けて出ることはありません。「繰り返し再生」では同じ動画を繰り返し、「再生後停止」では1本終わると止まります。</p>
 
+  <p class="auto-note" id="dataNote">動画リストを取り込み中です。</p>
+
   <section class="history" aria-label="再生履歴">
     <h2>このセッションの再生履歴</h2>
     <p class="h-empty" id="historyEmpty">再生した動画がここに新しい順で並びます。タップするともう一度再生できます。</p>
@@ -202,8 +215,7 @@
   </section>
 
   <footer>
-    <p id="dataNote">動画リストを取り込み中です。</p>
-    <p>GitHub版 ver 2026-12-26.5</p>
+    <p>GitHub版 ver 2026-12-26.6</p>
     <ul>
       <li><a href="https://docs.google.com/document/d/1mnCRprrPw_2BRYrv7EmOyMO4nJGpfZeY_DSeWUncIBU/edit" target="_blank" rel="noopener">JPN English 動画一覧表</a></li>
       <li><a href="https://docs.google.com/document/d/13lsUoZI6f05JvMmTWkBTBay0Lccpxmns753WTd-i50Y/edit" target="_blank" rel="noopener">サイモンのイキれる英語教室 動画一覧表</a></li>
@@ -233,7 +245,6 @@
   var hasPlayed = false;
   var playMode = "random";  // "random" | "repeat" | "stop"
   var playRate = 1;         // playback rate applied to the embed
-  var nowMeta = "";         // channel/date/kind text for the now-playing line
   var playStatus = "";      // "", or a status label such as ▶ 再生中
 
   var stage = document.getElementById("stage");
@@ -241,6 +252,7 @@
   var poster = document.getElementById("poster");
   var posterBtn = document.getElementById("posterBtn");
   var nowChannel = document.getElementById("nowChannel");
+  var nowStatus = document.getElementById("nowStatus");
   var nowTitle = document.getElementById("nowTitle");
   var btnNext = document.getElementById("btnNext");
   var btnReplay = document.getElementById("btnReplay");
@@ -325,25 +337,34 @@
     }
   }
 
+  var mountEl = null;       // the div the YT.Player replaces
+  var creatingPlayer = false;
+
+  function showMount() { if (mountEl) mountEl.style.visibility = "visible"; }
+  function hideMount() { if (mountEl) mountEl.style.visibility = "hidden"; }
+
   function destroyPlayer() {
     if (player) {
       try { player.destroy(); } catch (e) {}
       player = null;
     }
     playerReady = false;
-    var m = document.getElementById("ytMount");
-    if (m && m.parentNode) m.parentNode.removeChild(m);
+    creatingPlayer = false;
+    if (mountEl && mountEl.parentNode) mountEl.parentNode.removeChild(mountEl);
+    mountEl = null;
   }
 
-  function createPlayer() {
-    destroyPlayer();
-    var mount = document.createElement("div");
-    mount.id = "ytMount";
-    stage.appendChild(mount);
+  // Create the player ahead of time (on page load) so that a tap on a
+  // channel button can call loadVideoById on an already-ready player,
+  // keeping the call inside the user-gesture window as much as possible.
+  function ensurePlayer() {
+    if (player || creatingPlayer) return;
+    creatingPlayer = true;
+    mountEl = document.createElement("div");
+    mountEl.id = "ytMount";
+    stage.appendChild(mountEl);
     loadYtApi().then(function () {
-      // The user may have moved on (poster shown / another video) meanwhile.
-      if (!wantPlayback || player || !current) return;
-      if (!window.YT || !YT.Player) { showPoster(current); return; }
+      if (!window.YT || !YT.Player) { creatingPlayer = false; if (wantPlayback && current) showPoster(current); return; }
       player = new YT.Player("ytMount", {
         width: "100%",
         height: "100%",
@@ -351,10 +372,16 @@
         events: {
           onReady: function (ev) {
             playerReady = true;
+            creatingPlayer = false;
+            // The API replaces the mount div with an iframe; keep a handle
+            // on it so visibility can be toggled for the poster.
+            mountEl = document.getElementById("ytMount");
             applyRate();
             if (wantPlayback && current) {
               hasPlayed = false;
               try { ev.target.loadVideoById(current.i); } catch (e) {}
+            } else {
+              hideMount();
             }
           },
           onStateChange: function (ev) { handleState(ev.data); },
@@ -365,26 +392,22 @@
   }
 
   function loadAndPlay(id) {
-    if (current) addHistory(currentCh, current);
-    // Load a video into the live player, or create the player if needed.
-    // Used for poster taps, auto-advance and repeat alike, so the flow
-    // always starts from a user-gesture-initiated player.
+    // Load a video into the live player, creating it first if needed.
+    // Used for poster taps, auto-advance and repeat alike.
     hasPlayed = false;
+    showMount();
     if (player && playerReady) {
       try { player.loadVideoById(id); return; } catch (e) {}
     }
-    if (player) {
-      // Creation is already in flight; onReady loads `current`.
-      return;
-    }
-    createPlayer();
+    ensurePlayer(); // onReady loads `current` when wantPlayback is set
   }
 
   function handleError() {
-    // YouTube-side error (onError): fall back to the poster so playback
-    // can be retried with a tap.
+    // YouTube-side error (onError): drop the broken player and fall back
+    // to the poster so playback can be retried with a tap.
     playerState = -1; hasPlayed = false;
     btnPlayPause.hidden = true;
+    destroyPlayer();
     if (current) showPoster(current);
   }
 
@@ -397,11 +420,11 @@
     if (typeof s !== "number") return;
     playerState = s;
     if (s === PS.PLAYING) {
-      playStatus = "▶ 再生中"; renderNow();
+      playStatus = "▶ 再生中"; renderStatus();
       btnPlayPause.hidden = false;
       btnPlayPause.textContent = "一時停止";
     } else if (s === PS.PAUSED) {
-      playStatus = "⏸ 一時停止中"; renderNow();
+      playStatus = "⏸ 一時停止中"; renderStatus();
       btnPlayPause.hidden = false;
       btnPlayPause.textContent = "再生";
     }
@@ -418,13 +441,15 @@
     // normal videos alike); nothing here keys off the video type.
     playerState = s;
     if (s === PS.PLAYING) {
-      playStatus = "▶ 再生中"; renderNow();
+      playStatus = "▶ 再生中"; renderStatus();
+      if (current) addHistory(currentCh, current);
         hasPlayed = true;
       btnPlayPause.hidden = false;
       btnPlayPause.textContent = "一時停止";
       applyRate(); // make sure the selected rate sticks on each new video
     }
-    if (s === PS.PAUSED) { btnPlayPause.textContent = "再生"; playStatus = "⏸ 一時停止中"; renderNow(); }
+    if (s === PS.PAUSED) { btnPlayPause.textContent = "再生"; playStatus = "⏸ 一時停止中"; renderStatus(); }
+    if (s === PS.BUFFERING) { applyRate(); }
     if (s === PS.ENDED && hasPlayed) {
       hasPlayed = false;
       if (playMode === "repeat") {
@@ -446,24 +471,25 @@
   function showPoster(v) {
     wantPlayback = false;
     playStatus = "";
-    renderNow();
-    destroyPlayer();
+    renderStatus();
+    if (player && playerReady) { try { player.stopVideo(); } catch (e) {} }
+    hideMount();
     stageEmpty.hidden = true;
     poster.src = "https://i.ytimg.com/vi/" + v.i + "/hqdefault.jpg";
+    poster.alt = v.t;
     poster.hidden = false;
     posterBtn.hidden = false;
   }
 
-  function renderNow() {
-    if (!current) return;
-    nowChannel.textContent = (playStatus || "選択中") + (nowMeta ? " ・ " + nowMeta : "");
+  function renderStatus() {
+    nowStatus.textContent = playStatus;
   }
 
   function setCurrent(ch, v) {
     currentCh = ch; current = v; lastId = v.i;
     playStatus = "";
-    nowMeta = CH_NAMES[ch] + (v.d ? " ・ " + v.d : "") + (v.k ? " ・ " + v.k : "");
-    renderNow();
+    renderStatus();
+    nowChannel.textContent = CH_NAMES[ch] + (v.d ? " ・ " + v.d : "") + (v.k ? " ・ " + v.k : "");
     nowTitle.textContent = v.t;
     linkYt.href = "https://www.youtube.com/watch?v=" + v.i;
     linkYt.hidden = false;
@@ -494,8 +520,9 @@
     b.type = "button";
     b.innerHTML = '<span class="h-ch">' + esc(CH_NAMES[ch]) + (v.d ? " ・ " + esc(v.d) : "") + (v.k ? " ・ " + esc(v.k) : "") + "</span>" + esc(v.t);
     b.addEventListener("click", function () {
+      syncChannelButtons(ch);
       playVideo(ch, v); startPlayback();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo(0, 0);
     });
     li.appendChild(b);
     historyList.insertBefore(li, historyList.firstChild);
@@ -552,7 +579,7 @@
       html += "<h3>♦︎" + esc(note.title || v.t) + "</h3>";
       html += '<p class="note-body">' + esc(note.body) + "</p>";
     } else if (notesFailed) {
-      html += '<p class="none">メモを読み込めませんでした。通信環境を確認して、ページを再読み込みしてください。</p>';
+      html += '<p class="err">メモを読み込めませんでした。通信環境を確認してください。</p>';
     } else if (hasLink) {
       // Link-only memo: the shared link is intentionally not shown; text only.
       html += '<p class="none">この動画のメモ本文はアプリ内に取り込まれていません。</p>';
@@ -560,6 +587,20 @@
       html = '<p class="none">この動画のメモはありません。</p>';
     }
     extraContent.innerHTML = html;
+    if (notesFailed && !(note && note.body)) {
+      var rb = document.createElement("button");
+      rb.type = "button";
+      rb.className = "retry-btn";
+      rb.textContent = "メモを再読み込みする";
+      rb.addEventListener("click", function () {
+        notesPromise = null; notesData = null; notesFailed = false;
+        extraContent.innerHTML = '<p class="none">メモを読み込み中…</p>';
+        loadNotes().then(function () {
+          if (current && current.i === v.i && currentCh === "jpn") renderJpnPanel(v, hasLink);
+        });
+      });
+      extraContent.appendChild(rb);
+    }
   }
 
   function startPlayback() {
@@ -567,15 +608,14 @@
     wantPlayback = true;
     poster.hidden = true;
     posterBtn.hidden = true;
+    stageEmpty.hidden = true;
     loadAndPlay(current.i);
   }
 
   posterBtn.addEventListener("click", startPlayback);
   btnReplay.addEventListener("click", function () {
-    // Rebuild the player from scratch for the current video, whatever
-    // state the old frame was stuck in.
+    // Load the current video again from the beginning.
     if (!current) return;
-    showPoster(current);
     startPlayback();
   });
   btnNext.addEventListener("click", function () {
@@ -612,10 +652,18 @@
     });
   });
 
+  function syncChannelButtons(ch) {
+    chBtns.forEach(function (x) {
+      var on = x.getAttribute("data-ch") === ch;
+      x.classList.toggle("active", on);
+      x.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
   chBtns.forEach(function (b) {
     b.addEventListener("click", function () {
       var ch = b.getAttribute("data-ch");
-      chBtns.forEach(function (x) { x.classList.toggle("active", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      syncChannelButtons(ch);
       if (ch === "jpn") loadNotes(); // preload memo bodies so the panel is ready when a video is shown
       bag = [];
       playRandom(ch);
@@ -623,9 +671,13 @@
     });
   });
 
-  loadYtApi(); // preload the IFrame Player API so the first tap is responsive
+  loadYtApi().then(function () { ensurePlayer(); }); // preload API and pre-create the player so the first tap can load at once
 
-  fetch("data.json").then(function (r) { return r.json(); }).then(function (d) {
+  fetch("data.json").then(function (r) {
+    if (!r.ok) throw new Error("http " + r.status);
+    return r.json();
+  }).then(function (d) {
+    if (!d || !d.channels || !d.channels.jpn || !d.channels.simon) throw new Error("bad data");
     DATA = d;
     Object.keys(CH_NAMES).forEach(function (ch) {
       var el = document.querySelector('[data-count="' + ch + '"]');
@@ -635,9 +687,10 @@
     var note = document.getElementById("dataNote");
     if (note) {
       var g = String(d.generated || "").replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$1年$2月$3日");
-      note.textContent = "動画リストは各Googleドキュメントから" + (g ? g + "に" : "") + "取り込んだものです。JPN Englishのメモ本文は2026年12月26日に281件へ更新しました。";
+      note.textContent = "動画リストは各Googleドキュメントから" + (g ? g + "に" : "") + "取り込んだものです。JPN Englishのメモ本文も収録しています。";
     }
   }).catch(function () {
+    stageEmpty.setAttribute("role", "alert");
     stageEmpty.innerHTML = "動画データを読み込めませんでした。<br>通信環境を確認してください。";
     var rb = document.createElement("button");
     rb.type = "button";
