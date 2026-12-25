@@ -123,6 +123,7 @@
   .ch-btn.active .ch-name{text-decoration:underline;text-underline-offset:3px}
   .ch-btn.active{box-shadow:0 0 0 3px #fff inset}
   button:focus-visible,a:focus-visible{outline:3px solid var(--accent-soft);outline-offset:2px}
+  button{-webkit-tap-highlight-color:transparent}
   .poster{z-index:2}
   .poster-btn{z-index:3}
   #ytMount{z-index:1}
@@ -217,7 +218,7 @@
   </section>
 
   <footer>
-    <p>GitHub版 ver 2026-12-26.8</p>
+    <p>GitHub版 ver 2026-12-26.9</p>
     <ul>
       <li><a href="https://docs.google.com/document/d/1mnCRprrPw_2BRYrv7EmOyMO4nJGpfZeY_DSeWUncIBU/edit" target="_blank" rel="noopener">JPN English 動画一覧表</a></li>
       <li><a href="https://docs.google.com/document/d/13lsUoZI6f05JvMmTWkBTBay0Lccpxmns753WTd-i50Y/edit" target="_blank" rel="noopener">サイモンのイキれる英語教室 動画一覧表</a></li>
@@ -239,6 +240,7 @@
   var notesData = null;     // notes.json content (lazy)
   var notesPromise = null;
   var notesFailed = false;
+  var notesFetchSeq = 0; // only the latest fetch may publish its result
   var currentCh = null;
   var bag = [];             // shuffled queue of indices
   var lastId = null;
@@ -358,8 +360,10 @@
     if (m && m.parentNode) m.parentNode.removeChild(m);
   }
 
+  var createSeq = 0;
   function createPlayer() {
     destroyPlayer();
+    var seq = ++createSeq;
     var mount = document.createElement("div");
     mount.id = "ytMount";
     stage.appendChild(mount);
@@ -384,6 +388,14 @@
           onError: function () { handleError(); }
         }
       });
+      // If onReady never arrives, do not wait forever: fall back to the
+      // poster so the user can retry.
+      setTimeout(function () {
+        if (seq === createSeq && !playerReady && wantPlayback && current) {
+          destroyPlayer();
+          showPoster(current);
+        }
+      }, 10000);
     }).catch(function () {
       // API script failed to load: keep the poster (with its play button
       // and the YouTube link) so the user still has a way forward.
@@ -442,14 +454,14 @@
     // YT.PlayerState values delivered by the API's onStateChange.
     // The branch on ENDED is the same for every video kind (shorts and
     // normal videos alike); nothing here keys off the video type.
+    // Ignore late events from the previous video: they must not drive
+    // the new video's status, history or auto-advance.
+    try {
+      var vid = player && player.getVideoData ? player.getVideoData().video_id : null;
+      if (vid && current && vid !== current.i) return;
+    } catch (e) {}
     playerState = s;
     if (s === PS.PLAYING) {
-      // Ignore a late PLAYING event from the previous video: it must not
-      // mark the new current video as played or record it in history.
-      try {
-        var vid = player && player.getVideoData ? player.getVideoData().video_id : null;
-        if (vid && current && vid !== current.i) return;
-      } catch (e) {}
       playStatus = "▶ 再生中"; renderStatus();
       if (current) addHistory(currentCh, current);
         hasPlayed = true;
@@ -543,8 +555,17 @@
     b.type = "button";
     b.innerHTML = '<span class="h-ch">' + esc(CH_NAMES[ch]) + (v.d ? " ・ " + esc(v.d) : "") + (v.k ? " ・ " + esc(v.k) : "") + "</span>" + esc(v.t);
     b.addEventListener("click", function () {
+      // Prefer the full video record from DATA (for the memo / keyword
+      // panel); fall back to the stored minimal entry.
+      var full = v;
+      if (DATA && DATA.channels[ch]) {
+        var list = DATA.channels[ch].videos;
+        for (var j = 0; j < list.length; j++) {
+          if (list[j].i === v.i) { full = list[j]; break; }
+        }
+      }
       syncChannelButtons(ch);
-      playVideo(ch, v); startPlayback();
+      playVideo(ch, full); startPlayback();
       window.scrollTo(0, 0);
     });
     li.appendChild(b);
@@ -554,7 +575,7 @@
   function addHistory(ch, v) {
     // Skip a consecutive duplicate (e.g. repeat mode restarting the same video).
     if (historyItems.length && historyItems[0].i === v.i) return;
-    historyItems.unshift({ ch: ch, i: v.i, t: v.t, d: v.d || "", k: v.k || "", m: v.m || "", w: v.w || "", p: v.p || "" });
+    historyItems.unshift({ ch: ch, i: v.i, t: v.t, d: v.d || "", k: v.k || "" });
     if (historyItems.length > 50) historyItems.length = 50;
     saveHistory();
     renderHistory();
@@ -583,9 +604,16 @@
   function loadNotes() {
     if (notesData) return Promise.resolve(notesData);
     if (!notesPromise) {
+      var seq = ++notesFetchSeq;
       notesPromise = fetch("notes.json").then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
-        .then(function (d) { notesData = d; return d; })
-        .catch(function () { notesFailed = true; notesData = {}; return notesData; });
+        .then(function (d) {
+          if (seq !== notesFetchSeq) return notesData || {}; // superseded by a newer fetch
+          notesData = d; return d;
+        })
+        .catch(function () {
+          if (seq !== notesFetchSeq) return notesData || {};
+          notesFailed = true; notesData = {}; return notesData;
+        });
     }
     return notesPromise;
   }
@@ -641,7 +669,7 @@
       rb.className = "retry-btn";
       rb.textContent = "メモを再読み込みする";
       rb.addEventListener("click", function () {
-        notesPromise = null; notesData = null; notesFailed = false;
+        notesPromise = null; notesData = null; notesFailed = false; notesFetchSeq++;
         extraContent.innerHTML = '<p class="none">メモを読み込み中…</p>';
         loadNotes().then(function () {
           if (current && current.i === v.i && currentCh === "jpn") renderJpnPanel(v, hasLink);
@@ -719,7 +747,7 @@
         ev.preventDefault();
         var i = group.indexOf(b);
         var n = group[(i + (ev.key === "ArrowRight" ? 1 : -1) + group.length) % group.length];
-        n.focus();
+        try { n.focus({ preventScroll: true }); } catch (e) { n.focus(); }
         n.click();
       });
     });
@@ -738,25 +766,37 @@
 
   restoreHistory();
 
-  loadYtApi().catch(function () {}); // preload the IFrame Player API so the first tap is responsive
+  loadYtApi().catch(function (e) { if (window.console) console.warn("YouTube API preload failed:", e); }); // preload so the first tap is responsive
 
   fetch("data.json").then(function (r) {
     if (!r.ok) throw new Error("http " + r.status);
     return r.json();
   }).then(function (d) {
     if (!d || !d.channels) throw new Error("bad data");
+    var badCh = {};
     Object.keys(CH_NAMES).forEach(function (ch) {
       var c = d.channels[ch];
-      if (!c || !Array.isArray(c.videos)) throw new Error("bad data: " + ch);
+      if (!c || !Array.isArray(c.videos)) { badCh[ch] = true; return; }
       c.videos = c.videos.filter(function (v) { return v && v.i && v.t; });
-      if (!c.videos.length) throw new Error("empty: " + ch);
+      if (!c.videos.length) badCh[ch] = true;
     });
+    if (Object.keys(badCh).length === Object.keys(CH_NAMES).length) throw new Error("bad data");
     DATA = d;
+    DATA.badCh = badCh;
     Object.keys(CH_NAMES).forEach(function (ch) {
       var el = document.querySelector('[data-count="' + ch + '"]');
       if (el) el.textContent = "全" + videos(ch).length.toLocaleString("ja-JP") + "本";
     });
-    chBtns.forEach(function (b) { b.disabled = false; });
+    chBtns.forEach(function (b) {
+      var ch = b.getAttribute("data-ch");
+      if (DATA.badCh && DATA.badCh[ch]) {
+        b.disabled = true;
+        var el = document.querySelector('[data-count="' + ch + '"]');
+        if (el) el.textContent = "データ異常";
+      } else {
+        b.disabled = false;
+      }
+    });
     var note = document.getElementById("dataNote");
     if (note) {
       var gm = String(d.generated || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
