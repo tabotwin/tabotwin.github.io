@@ -195,7 +195,8 @@
   </section>
 
   <footer>
-    <p>動画リストは各Googleドキュメントから2026年12月24日に取り込んだものです。JPN Englishのメモとサイモンのプレゼントキーワード（解説PDFリンク）も2026年12月24日に取り込んだものです。</p>
+    <p>動画リストは各Googleドキュメントから2026年12月24日に取り込んだものです。JPN Englishのメモ本文は2026年12月26日に281件へ更新しました。</p>
+    <p>GitHub版 ver 2026-12-26.2</p>
     <ul>
       <li><a href="https://docs.google.com/document/d/1mnCRprrPw_2BRYrv7EmOyMO4nJGpfZeY_DSeWUncIBU/edit" target="_blank" rel="noopener">JPN English 動画一覧表</a></li>
       <li><a href="https://docs.google.com/document/d/13lsUoZI6f05JvMmTWkBTBay0Lccpxmns753WTd-i50Y/edit" target="_blank" rel="noopener">サイモンのイキれる英語教室 動画一覧表</a></li>
@@ -224,7 +225,6 @@
   var hasPlayed = false;
   var playMode = "random";  // "random" | "repeat" | "stop"
   var playRate = 1;         // playback rate applied to the embed
-  var watchdogTimer = null; // returns to the poster if playback never starts
 
   var stage = document.getElementById("stage");
   var stageEmpty = document.getElementById("stageEmpty");
@@ -310,23 +310,6 @@
     }
   }
 
-  function clearWatchdog() {
-    if (watchdogTimer !== null) { clearTimeout(watchdogTimer); watchdogTimer = null; }
-  }
-
-  function startWatchdog() {
-    clearWatchdog();
-    watchdogTimer = setTimeout(function () {
-      watchdogTimer = null;
-      // Playback never started (PLAYING never arrived): fall back to the
-      // poster so the user is not stuck on a black, dead player.
-      if (!hasPlayed && current) {
-        btnPlayPause.hidden = true;
-        showPoster(current);
-      }
-    }, 10000);
-  }
-
   function destroyPlayer() {
     if (player) {
       try { player.destroy(); } catch (e) {}
@@ -371,7 +354,6 @@
     // Used for poster taps, auto-advance and repeat alike, so the flow
     // always starts from a user-gesture-initiated player.
     hasPlayed = false;
-    startWatchdog();
     if (player && playerReady) {
       try { player.loadVideoById(id); return; } catch (e) {}
     }
@@ -385,7 +367,6 @@
   function handleError() {
     // YouTube-side error (onError): fall back to the poster so playback
     // can be retried with a tap.
-    clearWatchdog();
     playerState = -1; hasPlayed = false;
     btnPlayPause.hidden = true;
     if (current) showPoster(current);
@@ -419,8 +400,7 @@
     // normal videos alike); nothing here keys off the video type.
     playerState = s;
     if (s === PS.PLAYING) {
-      clearWatchdog();
-      hasPlayed = true;
+        hasPlayed = true;
       btnPlayPause.hidden = false;
       btnPlayPause.textContent = "一時停止";
       applyRate(); // make sure the selected rate sticks on each new video
@@ -446,7 +426,6 @@
 
   function showPoster(v) {
     wantPlayback = false;
-    clearWatchdog();
     destroyPlayer();
     stageEmpty.hidden = true;
     poster.src = "https://i.ytimg.com/vi/" + v.i + "/hqdefault.jpg";
