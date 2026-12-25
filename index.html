@@ -201,7 +201,7 @@
     </div>
   </div>
 
-  <p class="auto-note">チャンネルを選ぶと、すぐに再生が始まります。環境によって自動で始まらないときは、動画の中央にある再生ボタンを押してください。「ランダム再生」では1本終わるごとに自動で次の動画が再生され、同じ動画が続けて出ないよう工夫しています。「繰り返し再生」では同じ動画を繰り返し、「再生後停止」では1本終わると止まります。</p>
+  <p class="auto-note">チャンネルを選ぶと、すぐに再生が始まります。環境によって自動で始まらないときは、動画の中央にある再生ボタンを押してください。「ランダム再生」では1本終わるごとに自動で次の動画が再生され、同じ動画が続けて出ないよう工夫しています（動画が1本だけの場合は除きます）。「繰り返し再生」では同じ動画を繰り返し、「再生後停止」では1本終わると止まります。</p>
 
   <p class="auto-note" id="dataNote">動画リストを取り込み中です。</p>
 
@@ -218,7 +218,7 @@
   </section>
 
   <footer>
-    <p>GitHub版 ver 2026-12-26.10</p>
+    <p>GitHub版 ver 2026-12-26.11</p>
     <ul>
       <li><a href="https://docs.google.com/document/d/1mnCRprrPw_2BRYrv7EmOyMO4nJGpfZeY_DSeWUncIBU/edit" target="_blank" rel="noopener">JPN English 動画一覧表</a></li>
       <li><a href="https://docs.google.com/document/d/13lsUoZI6f05JvMmTWkBTBay0Lccpxmns753WTd-i50Y/edit" target="_blank" rel="noopener">サイモンのイキれる英語教室 動画一覧表</a></li>
@@ -277,7 +277,10 @@
     });
   }
 
-  function videos(ch) { return DATA.channels[ch].videos; }
+  function videos(ch) {
+    var c = DATA && DATA.channels ? DATA.channels[ch] : null;
+    return c && Array.isArray(c.videos) ? c.videos : [];
+  }
 
   function shuffleBag(ch) {
     var n = videos(ch).length;
@@ -591,7 +594,8 @@
       var arr = JSON.parse(raw);
       if (!Array.isArray(arr)) return;
       historyItems = arr.filter(function (it) {
-        return it && CH_NAMES[it.ch] && it.i && it.t;
+        return it && CH_NAMES[it.ch] && typeof it.t === "string" && it.t &&
+          /^[A-Za-z0-9_-]{6,20}$/.test(it.i || "");
       }).slice(0, 50);
       renderHistory();
     } catch (e) {}
@@ -792,7 +796,8 @@
     DATA.badCh = badCh;
     Object.keys(CH_NAMES).forEach(function (ch) {
       var el = document.querySelector('[data-count="' + ch + '"]');
-      if (el) el.textContent = "全" + videos(ch).length.toLocaleString("ja-JP") + "本";
+      if (!el) return;
+      el.textContent = badCh[ch] ? "データ異常" : "全" + videos(ch).length.toLocaleString("ja-JP") + "本";
     });
     chBtns.forEach(function (b) {
       var ch = b.getAttribute("data-ch");
