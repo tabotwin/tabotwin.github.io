@@ -201,7 +201,7 @@
     </div>
   </div>
 
-  <p class="auto-note">チャンネルを選ぶと、すぐに再生が始まります。環境によって自動で始まらないときは、動画の中央にある再生ボタンを押してください。「ランダム再生」では1本終わるごとに自動で次の動画が再生され、同じ動画が続けて出ることはありません。「繰り返し再生」では同じ動画を繰り返し、「再生後停止」では1本終わると止まります。</p>
+  <p class="auto-note">チャンネルを選ぶと、すぐに再生が始まります。環境によって自動で始まらないときは、動画の中央にある再生ボタンを押してください。「ランダム再生」では1本終わるごとに自動で次の動画が再生され、同じ動画が続けて出ないよう工夫しています。「繰り返し再生」では同じ動画を繰り返し、「再生後停止」では1本終わると止まります。</p>
 
   <p class="auto-note" id="dataNote">動画リストを取り込み中です。</p>
 
@@ -218,7 +218,7 @@
   </section>
 
   <footer>
-    <p>GitHub版 ver 2026-12-26.9</p>
+    <p>GitHub版 ver 2026-12-26.10</p>
     <ul>
       <li><a href="https://docs.google.com/document/d/1mnCRprrPw_2BRYrv7EmOyMO4nJGpfZeY_DSeWUncIBU/edit" target="_blank" rel="noopener">JPN English 動画一覧表</a></li>
       <li><a href="https://docs.google.com/document/d/13lsUoZI6f05JvMmTWkBTBay0Lccpxmns753WTd-i50Y/edit" target="_blank" rel="noopener">サイモンのイキれる英語教室 動画一覧表</a></li>
@@ -377,6 +377,7 @@
         playerVars: { playsinline: 1, rel: 0 },
         events: {
           onReady: function (ev) {
+            if (ev.target !== player) return; // stale player
             playerReady = true;
             applyRate();
             if (wantPlayback && current) {
@@ -384,14 +385,14 @@
               try { ev.target.loadVideoById(current.i); } catch (e) {}
             }
           },
-          onStateChange: function (ev) { handleState(ev.data); },
-          onError: function () { handleError(); }
+          onStateChange: function (ev) { if (ev.target === player) handleState(ev.data); },
+          onError: function (ev) { if (ev.target === player) handleError(); }
         }
       });
       // If onReady never arrives, do not wait forever: fall back to the
       // poster so the user can retry.
       setTimeout(function () {
-        if (seq === createSeq && !playerReady && wantPlayback && current) {
+        if (seq === createSeq && player && !playerReady && wantPlayback && current) {
           destroyPlayer();
           showPoster(current);
         }
@@ -459,7 +460,7 @@
     try {
       var vid = player && player.getVideoData ? player.getVideoData().video_id : null;
       if (vid && current && vid !== current.i) return;
-    } catch (e) {}
+    } catch (e) { if (window.console) console.warn("getVideoData failed:", e); }
     playerState = s;
     if (s === PS.PLAYING) {
       playStatus = "▶ 再生中"; renderStatus();
@@ -565,6 +566,8 @@
         }
       }
       syncChannelButtons(ch);
+      bag = [];
+      lastId = null;
       playVideo(ch, full); startPlayback();
       window.scrollTo(0, 0);
     });
@@ -628,7 +631,7 @@
       } else {
         extraContent.innerHTML = '<p class="none">メモを読み込み中…</p>';
         loadNotes().then(function () {
-          if (current && current.i === v.i && currentCh === "jpn") renderJpnPanel(v, hasLink);
+          if (current && current.i === v.i && currentCh === "jpn") renderJpnPanel(current, hasLink);
         });
       }
     } else if (ch === "simon") {
@@ -672,7 +675,7 @@
         notesPromise = null; notesData = null; notesFailed = false; notesFetchSeq++;
         extraContent.innerHTML = '<p class="none">メモを読み込み中…</p>';
         loadNotes().then(function () {
-          if (current && current.i === v.i && currentCh === "jpn") renderJpnPanel(v, hasLink);
+          if (current && current.i === v.i && currentCh === "jpn") renderJpnPanel(current, hasLink);
         });
       });
       extraContent.appendChild(rb);
@@ -777,7 +780,11 @@
     Object.keys(CH_NAMES).forEach(function (ch) {
       var c = d.channels[ch];
       if (!c || !Array.isArray(c.videos)) { badCh[ch] = true; return; }
-      c.videos = c.videos.filter(function (v) { return v && v.i && v.t; });
+      c.videos = c.videos.filter(function (v) {
+        if (!v || !v.t || !/^[A-Za-z0-9_-]{6,20}$/.test(v.i || "")) return false;
+        if (v.p && !/^https:\/\//.test(v.p)) v.p = ""; // only allow https PDF links
+        return true;
+      });
       if (!c.videos.length) badCh[ch] = true;
     });
     if (Object.keys(badCh).length === Object.keys(CH_NAMES).length) throw new Error("bad data");
