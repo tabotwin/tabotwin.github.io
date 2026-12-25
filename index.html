@@ -196,7 +196,7 @@
 
   <footer>
     <p>動画リストは各Googleドキュメントから2026年12月24日に取り込んだものです。JPN Englishのメモ本文は2026年12月26日に281件へ更新しました。</p>
-    <p>GitHub版 ver 2026-12-26.2</p>
+    <p>GitHub版 ver 2026-12-26.3</p>
     <ul>
       <li><a href="https://docs.google.com/document/d/1mnCRprrPw_2BRYrv7EmOyMO4nJGpfZeY_DSeWUncIBU/edit" target="_blank" rel="noopener">JPN English 動画一覧表</a></li>
       <li><a href="https://docs.google.com/document/d/13lsUoZI6f05JvMmTWkBTBay0Lccpxmns753WTd-i50Y/edit" target="_blank" rel="noopener">サイモンのイキれる英語教室 動画一覧表</a></li>
@@ -435,7 +435,7 @@
 
   function setCurrent(ch, v) {
     currentCh = ch; current = v; lastId = v.i;
-    nowChannel.textContent = "再生中 ・ " + CH_NAMES[ch];
+    nowChannel.textContent = "再生中 ・ " + CH_NAMES[ch] + (v.d ? " ・ " + v.d : "") + (v.k ? " ・ " + v.k : "");
     nowTitle.textContent = v.t;
     linkYt.href = "https://www.youtube.com/watch?v=" + v.i;
     linkYt.hidden = false;
@@ -461,7 +461,7 @@
     var li = document.createElement("li");
     var b = document.createElement("button");
     b.type = "button";
-    b.innerHTML = '<span class="h-ch">' + esc(CH_NAMES[ch]) + "</span>" + esc(v.t);
+    b.innerHTML = '<span class="h-ch">' + esc(CH_NAMES[ch]) + (v.d ? " ・ " + esc(v.d) : "") + (v.k ? " ・ " + esc(v.k) : "") + "</span>" + esc(v.t);
     b.addEventListener("click", function () { playVideo(ch, v); startPlayback(); });
     li.appendChild(b);
     historyList.insertBefore(li, historyList.firstChild);
