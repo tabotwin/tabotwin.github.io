@@ -218,7 +218,7 @@
   </section>
 
   <footer>
-    <p>GitHub版 ver 2026-12-26.11</p>
+    <p>GitHub版 ver 2026-12-26.12</p>
     <ul>
       <li><a href="https://docs.google.com/document/d/1mnCRprrPw_2BRYrv7EmOyMO4nJGpfZeY_DSeWUncIBU/edit" target="_blank" rel="noopener">JPN English 動画一覧表</a></li>
       <li><a href="https://docs.google.com/document/d/13lsUoZI6f05JvMmTWkBTBay0Lccpxmns753WTd-i50Y/edit" target="_blank" rel="noopener">サイモンのイキれる英語教室 動画一覧表</a></li>
@@ -775,6 +775,9 @@
 
   loadYtApi().catch(function (e) { if (window.console) console.warn("YouTube API preload failed:", e); }); // preload so the first tap is responsive
 
+  loadData();
+
+  function loadData() {
   fetch("data.json").then(function (r) {
     if (!r.ok) throw new Error("http " + r.status);
     return r.json();
@@ -822,10 +825,21 @@
     rb.type = "button";
     rb.className = "reload-btn";
     rb.textContent = "再読み込みする";
-    rb.addEventListener("click", function () { location.reload(); });
+    rb.addEventListener("click", function () {
+      // Retry in place: restore the guidance and fetch again, mirroring
+      // the notes retry pattern.
+      stageEmpty.removeAttribute("role");
+      stageEmpty.innerHTML = "上のボタンからチャンネルを選んでください。<br>タップすると、すぐにランダムで1本再生が始まります。";
+      Object.keys(CH_NAMES).forEach(function (ch) {
+        var el = document.querySelector('[data-count="' + ch + '"]');
+        if (el) el.textContent = "読み込み中…";
+      });
+      loadData();
+    });
     stageEmpty.appendChild(document.createElement("br"));
     stageEmpty.appendChild(rb);
   });
+  }
 })();
 </script>
 </body>
