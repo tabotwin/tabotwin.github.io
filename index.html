@@ -129,6 +129,7 @@
   #ytMount{z-index:1}
   .extra .err{color:#ffb3ab;font-size:.95rem;margin:0}
   .h-clear-row{margin:4px 0 0}
+  .pdf-frame{width:100%;height:480px;border:1px solid var(--border);border-radius:8px;background:#fff;margin-top:10px}
   .retry-btn{margin-top:10px;background:var(--surface2);color:var(--text);border:1px solid var(--border);
     border-radius:999px;padding:10px 18px;min-height:44px;font-size:.95rem;cursor:pointer;font-family:inherit}
   [hidden]{display:none !important}
@@ -218,7 +219,7 @@
   </section>
 
   <footer>
-    <p>GitHub版 ver 2026-12-26.12</p>
+    <p>GitHub版 ver 2026-12-26.13</p>
     <ul>
       <li><a href="https://docs.google.com/document/d/1mnCRprrPw_2BRYrv7EmOyMO4nJGpfZeY_DSeWUncIBU/edit" target="_blank" rel="noopener">JPN English 動画一覧表</a></li>
       <li><a href="https://docs.google.com/document/d/13lsUoZI6f05JvMmTWkBTBay0Lccpxmns753WTd-i50Y/edit" target="_blank" rel="noopener">サイモンのイキれる英語教室 動画一覧表</a></li>
@@ -270,6 +271,11 @@
   var chBtns = Array.prototype.slice.call(document.querySelectorAll(".ch-btn"));
   var modeBtns = Array.prototype.slice.call(document.querySelectorAll("[data-mode]"));
   var rateBtns = Array.prototype.slice.call(document.querySelectorAll("[data-rate]"));
+
+  function driveFileId(url) {
+    var m = /drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/.exec(url || "");
+    return m ? m[1] : null;
+  }
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -645,6 +651,39 @@
         var html = '<p class="kw">' + esc(v.w) + "</p>";
         if (v.p) html += '<p><a href="' + esc(v.p) + '" target="_blank" rel="noopener">関連PDFを開く</a></p>';
         extraContent.innerHTML = html;
+        var fid = v.p ? driveFileId(v.p) : null;
+        if (fid) {
+          // In-app PDF viewer: the Drive preview is embedded on demand so
+          // the user can read the present PDF without leaving the app.
+          var tb = document.createElement("button");
+          tb.type = "button";
+          tb.className = "retry-btn";
+          tb.textContent = "プレゼント資料（PDF）をアプリ内で表示する";
+          var holder = document.createElement("div");
+          holder.hidden = true;
+          tb.addEventListener("click", function () {
+            if (holder.hidden) {
+              if (!holder.firstChild) {
+                var f = document.createElement("iframe");
+                f.src = "https://drive.google.com/file/d/" + fid + "/preview";
+                f.className = "pdf-frame";
+                f.title = "プレゼント資料PDF";
+                holder.appendChild(f);
+              }
+              holder.hidden = false;
+              tb.textContent = "PDFを閉じる";
+            } else {
+              holder.hidden = true;
+              tb.textContent = "プレゼント資料（PDF）をアプリ内で表示する";
+            }
+          });
+          extraContent.appendChild(tb);
+          extraContent.appendChild(holder);
+          var fn = document.createElement("p");
+          fn.className = "none";
+          fn.textContent = "アプリ内で表示できないときは、上の「関連PDFを開く」から開いてください。";
+          extraContent.appendChild(fn);
+        }
       } else {
         extraContent.innerHTML = '<p class="none">この動画のプレゼントキーワードはありません。</p>';
       }
